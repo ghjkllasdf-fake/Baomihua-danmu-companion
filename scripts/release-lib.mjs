@@ -154,7 +154,8 @@ export async function inventory(root, apiInventory = null) {
   }
   for (const path of await walkFiles(root)) {
     const expected = apiEntries?.get(path.toLowerCase());
-    if (!allowedEntry(path, expected ? new Set([path]) : null)) throw new Error(`Forbidden payload entry: ${path}`);
+    const admitted = expected ? new Set([path]) : bundledSourceEntry(path) ? apiEntries : null;
+    if (!allowedEntry(path, admitted)) throw new Error(`Forbidden payload entry: ${path}`);
     if (seen.has(path.toLowerCase())) throw new Error('Case-colliding payload names.');
     seen.add(path.toLowerCase());
     if (path === 'manifest.json') continue;
