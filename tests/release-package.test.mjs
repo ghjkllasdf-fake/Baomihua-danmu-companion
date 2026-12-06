@@ -7,6 +7,22 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { allowedEntry, inventory, releaseNames, assertPayloadBudget, validateApiProvenance, releaseVersions, assertReleaseGuide, releaseSourceStatus, candidateApiDirectory, nativePublishEntry, retainedResourceCultures } from '../scripts/release-lib.mjs';
 
+test('installer payload admits the corresponding-source archive only with an API inventory', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'DanmuInstallerSource-'));
+  const path = 'licenses/CorrespondingSource/DanmuCompanion-0.2.5.1-corresponding-source.zip';
+  try {
+    await mkdir(join(root, 'licenses', 'CorrespondingSource'), { recursive: true });
+    await writeFile(join(root, path), 'source fixture');
+    await assert.rejects(inventory(root), /Forbidden payload entry/);
+    const records = await inventory(root, []);
+    assert.equal(records[0].path, path);
+    assert.equal(assertPayloadBudget(records, 0, true), records[0].length);
+    assert.throws(() => assertPayloadBudget(records, 0, false));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('stable release names and native numeric versions support 0.2 without weakening version validation', () => {
   assert.equal(releaseNames('0.2.0').installer, 'DanmuCompanion-0.2.0-win-x64-setup.exe');
   assert.equal(releaseNames('0.2.0', true).portable, 'DanmuCompanion-0.2.0-win-x64-includeAPI-portable.zip');
