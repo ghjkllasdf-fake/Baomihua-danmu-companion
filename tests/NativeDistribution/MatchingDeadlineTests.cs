@@ -8,7 +8,7 @@ namespace Popcorn;
 
 internal static class MatchingDeadlineTests
 {
-    private sealed class Clock : TimeProvider
+    internal sealed class Clock : TimeProvider
     {
         private readonly List<Timer> timers=new();
         private TimeSpan elapsed;

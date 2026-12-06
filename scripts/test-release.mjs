@@ -9,19 +9,20 @@ import { fileHash, inventory, releaseNames, assertPayloadBudget, walkFiles, rend
 
 const root = resolve(import.meta.dirname, '..');
 let directory, version = '0.1.0-beta.2', includeApi = false;
-let evidence;
+let evidence, installerPayload;
 for (let i = 2; i < process.argv.length; i++) {
   if (process.argv[i] === '--directory') directory = resolve(process.argv[++i]);
   else if (process.argv[i] === '--evidence') evidence = resolve(process.argv[++i]);
   else if (process.argv[i] === '--version') version = process.argv[++i];
   else if (process.argv[i] === '--include-api') includeApi = true;
+  else if (process.argv[i] === '--installer-payload') installerPayload = resolve(process.argv[++i]);
   else throw new Error('Unknown release test argument.');
 }
 directory ??= join(root, 'artifacts', 'releases', version, ...(includeApi ? ['includeAPI'] : []));
 evidence ??= join(root, 'artifacts', includeApi ? 'includeapi' : 'shared-beta', 'final-validation');
 const names = releaseNames(version, includeApi), id = randomUUID();
 const qaParent = join(root, 'artifacts', 'native-qa'), qa = join(qaParent, `beta-${id}`);
-const install = join(qa, '\u5b89\u88c5\u4f4d\u7f6e Beta'), portable = join(qa, '\u79fb\u52a8\u540e\u7684 Portable \u4e2d\u6587');
+const install = join(qa, '\u5b89\u88c5\u4f4d\u7f6e Beta'), portable = installerPayload ?? join(qa, '\u79fb\u52a8\u540e\u7684 Portable \u4e2d\u6587');
 // The installer hides the group page, so Inno intentionally ignores /GROUP.
 const group = '\u7206\u7c73\u82b1\u5f39\u5e55\u4f34\u4fa3' + (includeApi ? ' includeAPI' : '');
 const menu = join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', group);
@@ -56,15 +57,17 @@ await mkdir(evidence, { recursive: true });await mkdir(qa, { recursive: true });
 let passed = false;
 try {
   const sums = await readFile(join(directory, 'SHA256SUMS.txt'), 'utf8');
-  for (const file of [names.portable, names.installer]) {
+  for (const file of installerPayload ? [names.installer] : [names.portable, names.installer]) {
     const path = join(directory, file), sha256 = await fileHash(path);
     assert.ok(sums.includes(`${sha256}  ${file}`), 'Artifact checksum mismatch.');
     artifacts.push({ name: file, sha256, bytes: (await stat(path)).size });
   }
   checks.push('final-artifact-sha256');
-  run(tools, ['verify', join(directory, names.portable)]);
-  run(tools, ['extract', join(directory, names.portable), join(qa, 'unpacked')]);
-  await rename(join(qa, 'unpacked'), portable);
+  if (!installerPayload) {
+    run(tools, ['verify', join(directory, names.portable)]);
+    run(tools, ['extract', join(directory, names.portable), join(qa, 'unpacked')]);
+    await rename(join(qa, 'unpacked'), portable);
+  }
   run(tools, ['verify-dir', portable]);
   const manifest = JSON.parse(await readFile(join(portable, 'manifest.json'), 'utf8'));
   assert.equal(manifest.version, version);assert.equal(manifest.sourceDirty, false, 'Only clean final artifacts may pass release QA.');
@@ -77,9 +80,14 @@ try {
     assert.equal(await fileHash(apiInventoryPath), manifest.apiInventorySha256, 'The independently prepared API inventory must match the packaged provenance.');
     apiRecords = JSON.parse(await readFile(apiInventoryPath, 'utf8')).files;
     assert.ok(Array.isArray(apiRecords) && apiRecords.length > 0);
-    const notice = renderApiNotice(apiRecords, await readFile(join(root, 'backend', 'NOTICES.md'), 'utf8'), version);
+    const notice = renderApiNotice(apiRecords, await readFile(join(root, 'backend', 'NOTICES.md'), 'utf8'), version, Boolean(installerPayload));
     assert.deepEqual(await readFile(join(portable, 'api', 'THIRD-PARTY-NOTICES.md')), notice.bytes, 'Final API notice must match this Release and current corresponding-source template.');
     apiRecords = notice.files;
+    if (installerPayload) {
+      const archive = join(portable, 'licenses', 'CorrespondingSource', `DanmuCompanion-${version}-corresponding-source.zip`);
+      run(tools, ['verify', archive]);
+      checks.push('bundled-corresponding-source-verified');
+    }
     checks.push('final-api-notice-matches-release-and-corresponding-source');
   }
   const records = await inventory(portable, apiRecords);
@@ -99,11 +107,14 @@ try {
     assert.ok(privateBytes.every(prefix => !bytes.includes(prefix)), `Local source/profile path leaked in ${file}`);
   }
   checks.push('payload-allowlist-and-known-local-path-privacy-scan');
-  checks.push('portable-manifest-clean-source-and-relocation');
-  run(tools, ['smoke', portable, join(qa, 'portable-data'), join(evidence, 'portable-process-tree.json')]);
-  checks.push('portable-native-react-system-browser-probe-and-owned-process-exit');
+  if (!installerPayload) {
+    checks.push('portable-manifest-clean-source-and-relocation');
+    run(tools, ['smoke', portable, join(qa, 'portable-data'), join(evidence, 'portable-process-tree.json')]);
+    checks.push('portable-native-react-system-browser-probe-and-owned-process-exit');
+  }
   run(join(directory, names.installer), setupArgs(install, 'install.log'));
   assert.ok(ownedInstallation());run(tools, ['verify-installed', install]);
+  assert.equal(await fileHash(join(install, 'manifest.json')), await fileHash(join(portable, 'manifest.json')), 'Installer must contain the reviewed manifest.');
   installedBytes = 0;
   for (const file of await walkFiles(install)) installedBytes += (await stat(join(install, file))).size;
   run(tools, ['check-shortcut', link, join(install, 'DanmuCompanion.exe')]);

@@ -6,7 +6,7 @@
 
 本项目不提供电影、电视剧或播放器；获取弹幕需要联网。
 
-**[下载 0.2.5 正式版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/tag/v0.2.5)** · [更新记录](CHANGELOG.md) · [遇到问题](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/issues)
+**[下载 0.2.5.1 正式版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/tag/v0.2.5.1)** · [更新记录](CHANGELOG.md) · [遇到问题](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/issues)
 
 ## 它能做什么
 
@@ -27,19 +27,17 @@
 
 支持 **Windows 10 2004 或更新版本、Windows 11 的 x64 电脑**。请先安装网易爆米花播放器。
 
-| 版本 | 适合谁 | 安装版 | 免安装版 |
-|---|---|---|---|
-| **内置服务版（includeAPI）** | 不想自己准备弹幕服务；推荐第一次使用 | [下载安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.5/DanmuCompanion-0.2.5-win-x64-includeAPI-setup.exe) | [下载免安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.5/DanmuCompanion-0.2.5-win-x64-includeAPI-portable.zip) |
-| **普通版** | 已有兼容的弹幕服务地址 | [下载安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.5/DanmuCompanion-0.2.5-win-x64-setup.exe) | [下载免安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.5/DanmuCompanion-0.2.5-win-x64-portable.zip) |
+| 版本 | 适合谁 | 安装版 |
+|---|---|---|
+| **内置服务版（includeAPI）** | 不想自己准备弹幕服务；推荐第一次使用 | [下载安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.5.1/DanmuCompanion-0.2.5.1-win-x64-includeAPI-setup.exe) |
+| **普通版** | 已有兼容的弹幕服务地址 | [下载安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.5.1/DanmuCompanion-0.2.5.1-win-x64-setup.exe) |
 
-其他附件：[对应源码](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.5/DanmuCompanion-0.2.5-corresponding-source.zip) · [文件校验值](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.5/SHA256SUMS.txt)。
 
 - **安装版**：运行安装包，按提示完成安装，再从开始菜单打开伴侣。
-- **免安装版（Portable）**：把压缩包完整解压到本地文件夹，再运行 `DanmuCompanion.exe`。不要直接在压缩包中运行或只复制一个程序文件。
 
-程序需要 Windows 的 WebView2 运行环境。缺少时，安装版会联网安装；免安装版请先运行包内的 `MicrosoftEdgeWebview2Setup.exe`。不需要另装 .NET 或 Node。
+程序需要 Windows 的 WebView2 运行环境。缺少时，安装程序会联网安装。不需要另装 .NET 或 Node。
 
-程序和安装包尚未签名，Windows 可能提示未知发布者。请从本项目发布页下载；需要时可用 `SHA256SUMS.txt` 核对文件，无需关闭杀毒软件。
+程序和安装包尚未签名，Windows 可能提示未知发布者。请从本项目发布页下载；需要时可用发布页上的 SHA-256 核对文件，无需关闭杀毒软件。
 
 ## 开始使用
 
@@ -77,8 +75,7 @@
 “更多设置 → 软件更新”可以检查新版本并打开下载页面，程序不会自动下载安装。更新或切换版本前，请从托盘退出旧程序。
 
 - **安装版**：通常安装到原目录；如需更换目录，请先卸载旧版。
-- **免安装版**：完整解压到新文件夹，避免新旧文件混在一起。
-- **卸载**：安装版在 Windows“已安装的应用”中卸载；免安装版退出后删除程序文件夹。个人设置默认保留。
+- **卸载**：在 Windows“已安装的应用”中卸载。个人设置默认保留。
 
 详细步骤：[普通版指南](docs/BETA-USER-GUIDE.md) · [内置服务版指南](docs/INCLUDEAPI-USER-GUIDE.md)。
 
@@ -100,6 +97,6 @@
 
 显示设置和普通版保存的服务地址保存在当前 Windows 用户的数据目录。搜索和弹幕请求会发送给你配置的服务，或内置服务版启用的弹幕来源；请使用可信服务。为识别季数，伴侣可能读取播放器已有的首页和最近观看缓存，但不会修改缓存或上传缓存及文件路径。
 
-项目原创客户端采用 [MIT 许可](LICENSE)。内置服务包含独立许可的上游程序及依赖，同版本发布页提供对应源码；详见 [第三方说明](docs/THIRD-PARTY-NOTICES.md) 和 [开发构建](docs/DEVELOPMENT.md)。
+项目原创客户端采用 [MIT 许可](LICENSE)。内置服务包含独立许可的上游程序及依赖，安装目录的 `licenses/CorrespondingSource/` 提供对应源码；详见 [第三方说明](docs/THIRD-PARTY-NOTICES.md) 和 [开发构建](docs/DEVELOPMENT.md)。
 
 本项目与网易爆米花、弹弹play及相关弹幕服务没有官方隶属关系。

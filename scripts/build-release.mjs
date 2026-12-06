@@ -6,20 +6,24 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { fileHash, inventory, releaseNames, releaseVersions, assertReleaseGuide, releaseSourceStatus, candidateApiDirectory, walkFiles, assertPayloadBudget, validateApiProvenance, nativePublishEntry, renderApiNotice } from './release-lib.mjs';
 import { sourceState, requireSameSource } from './source-state.mjs';
+import { buildCorrespondingSource } from './build-corresponding-source.mjs';
 import { constants } from 'node:fs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const args = process.argv.slice(2);
-let version, output, candidateApiInput, allowDirty = false, includeApi = false;
+let version, output, candidateApiInput, allowDirty = false, includeApi = false, installerOnly = false;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--version') version = args[++i];
   else if (args[i] === '--output') output = resolve(args[++i]);
   else if (args[i] === '--allow-dirty') allowDirty = true;
   else if (args[i] === '--include-api') includeApi = true;
+  else if (args[i] === '--installer-only') installerOnly = true;
   else if (args[i] === '--candidate-api-input' && args[i + 1]) candidateApiInput = args[++i];
   else throw new Error('Unknown release build argument.');
 }
 const names = releaseNames(version, includeApi);
+const outputs = installerOnly ? [names.installer] : [names.installer, names.portable];
+if (installerOnly && includeApi && allowDirty) throw new Error('Bundled corresponding source requires clean release inputs.');
 const candidateApi = candidateApiDirectory(candidateApiInput, includeApi, allowDirty, Boolean(output));
 output ??= join(root, 'artifacts', 'releases', version, ...(includeApi ? ['includeAPI'] : []));
 const { fileVersion } = releaseVersions(await readFile(join(root, 'desktop', 'NativeCommon.props'), 'utf8'), version);
@@ -38,7 +42,7 @@ const dotnet = join(root, '.deps', 'dotnet', 'dotnet.exe');
 const source = await sourceState(root);
 const sourceCommit = source.head;
 let { sourceDirty, customDanAny } = releaseSourceStatus(Boolean(source.status), false, allowDirty);
-for (const name of [names.portable, names.installer, 'SHA256SUMS.txt']) {
+for (const name of [...outputs, 'SHA256SUMS.txt']) {
   if (existsSync(join(output, name))) throw new Error('Refusing to overwrite an existing release artifact.');
 }
 for (const dependency of [lock.dotnetSdk, lock.webview2Sdk, lock.windowsProjection, lock.webview2Bootstrapper, lock.inno, lock.playerRateDac]) {
@@ -92,7 +96,7 @@ if (includeApi) {
   ({ sourceDirty, customDanAny } = releaseSourceStatus(Boolean(source.status), provenance.customDanAny, allowDirty));
   apiInventorySha256 = await fileHash(inventoryPath);
   await cp(join(apiSource, 'api'), join(payload, 'api'), { recursive: true });
-  const notice = renderApiNotice(apiInventory, await readFile(join(root, 'backend', 'NOTICES.md'), 'utf8'), version);
+  const notice = renderApiNotice(apiInventory, await readFile(join(root, 'backend', 'NOTICES.md'), 'utf8'), version, installerOnly);
   await writeFile(join(payload, 'api', 'THIRD-PARTY-NOTICES.md'), notice.bytes);
   apiInventory = notice.files;
 }
@@ -134,6 +138,18 @@ for (const file of ['LICENSE.txt', 'ThirdPartyNotices.txt']) await copyFile(join
 await copyFile(join(root, 'LICENSE'), join(payload, 'LICENSE'));
 await copyFile(join(root, 'docs', 'THIRD-PARTY-NOTICES.md'), join(payload, 'THIRD-PARTY-NOTICES.md'));
 await copyFile(guidePath, join(payload, 'README.md'));
+function releaseTools() {
+  run(dotnet, ['restore', 'scripts/NativeReleaseTools/NativeReleaseTools.csproj', '--locked-mode']);
+  run(dotnet, ['build', 'scripts/NativeReleaseTools/NativeReleaseTools.csproj', '--no-restore', '-c', 'Release']);
+  return join(root, 'scripts', 'NativeReleaseTools', 'bin', 'Release', 'net10.0', 'win-x64', 'NativeReleaseTools.exe');
+}
+const tools = releaseTools();
+if (installerOnly && includeApi) {
+  const source = await buildCorrespondingSource({ root, version, directory: join(work, 'source'), prepareTool: async () => tools });
+  const destination = join(payload, 'licenses', 'CorrespondingSource');
+  await mkdir(destination);
+  await copyFile(source.output, join(destination, `DanmuCompanion-${version}-corresponding-source.zip`));
+}
 const license = await readFile(join(root, 'LICENSE'), 'utf8');
 const runtimeLicense = await readFile(join(root, 'licenses', 'WebView2Runtime', 'LICENSE.txt'), 'utf8');
 await writeFile(join(payload, 'DISTRIBUTION-LICENSE.txt'), '\ufeff' + license + '\r\n\r\nMicrosoft WebView2 Runtime terms (shared Evergreen Runtime; only its bootstrapper is bundled; separate from application MIT license):\r\n\r\n' + runtimeLicense.replace(/^\ufeff/, '') +
@@ -152,16 +168,13 @@ const manifestText = JSON.stringify(manifest, null, 2) + '\n';
 const payloadBytes = assertPayloadBudget(manifest.files, Buffer.byteLength(manifestText), includeApi);
 await writeFile(join(payload, 'manifest.json'), manifestText);
 run(join(payload, 'DanmuCompanion.exe'), ['--check']);
-run(dotnet, ['restore', 'scripts/NativeReleaseTools/NativeReleaseTools.csproj', '--locked-mode']);
-run(dotnet, ['build', 'scripts/NativeReleaseTools/NativeReleaseTools.csproj', '--no-restore', '-c', 'Release']);
-const tools = join(root, 'scripts', 'NativeReleaseTools', 'bin', 'Release', 'net10.0', 'win-x64', 'NativeReleaseTools.exe');
-run(tools, ['pack', payload, join(staged, names.portable)]);
+if (!installerOnly) run(tools, ['pack', payload, join(staged, names.portable)]);
 run(join(root, '.deps', 'inno', 'ISCC.exe'), [`/DAppVersion=${version}`, `/DAppFileVersion=${fileVersion}`, `/DPayloadDir=${payload}`, `/DPayloadFileList=${payloadFileList}`, `/DReleaseDir=${staged}`,
   ...(includeApi ? ['/DIncludeApi=1'] : []), 'installer/DanmuCompanion.iss']);
 let sums = '';
-for (const file of [names.installer, names.portable]) sums += `${await fileHash(join(staged, file))}  ${file}\n`;
+for (const file of outputs) sums += `${await fileHash(join(staged, file))}  ${file}\n`;
 await writeFile(join(staged, 'SHA256SUMS.txt'), sums, { flag: 'wx' });
 requireSameSource(source, await sourceState(root));
-for (const file of [names.installer, names.portable, 'SHA256SUMS.txt']) await copyFile(join(staged, file), join(output, file), constants.COPYFILE_EXCL);
+for (const file of [...outputs, 'SHA256SUMS.txt']) await copyFile(join(staged, file), join(output, file), constants.COPYFILE_EXCL);
 await writeFile(join(work, 'build-result.json'), JSON.stringify({ version, sourceCommit, sourceDirty, payload, output, files: manifest.files.length, payloadBytes }, null, 2));
 console.log(JSON.stringify({ passed: true, version, output, payload, sourceDirty, files: manifest.files.length, payloadBytes }, null, 2));

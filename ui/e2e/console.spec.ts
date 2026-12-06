@@ -64,9 +64,11 @@ test('UI bridge fixture: real controls complete the source-selection flow', asyn
   await expect(page.getByText('已自动同步', { exact: true })).toHaveCount(0);
 });
 
-test('detected title chooses its own episode, not an unrelated manual search', async ({ page }) => {
-  await page.addInitScript(({ initialPlayer, initialSettings }) => {
+for (const refined of [false, true]) test(refined ? 'season-refined search requires a fresh choice after switching episodes' : 'detected title chooses its own episode, not an unrelated manual search', async ({ page }, testInfo) => {
+  await page.addInitScript(({ initialPlayer, initialSettings, refined }) => {
     const callbacks: ((event: { data: unknown }) => void)[] = [];
+    const searches: unknown[] = [];
+    Object.defineProperty(window, 'fixtureSearches', { value: searches });
     let sequence = 0;
     window.addEventListener('fixture-player', event => {
       const state = { type: 'state', sequence: ++sequence, data: { player: { ...initialPlayer, ...(event as CustomEvent).detail,
@@ -75,9 +77,10 @@ test('detected title chooses its own episode, not an unrelated manual search', a
     });
     Object.defineProperty(window, 'chrome', { configurable: true, value: { webview: {
       addEventListener: (_: string, cb: (event: { data: unknown }) => void) => callbacks.push(cb),
-      postMessage: (msg: { id: string; type: string }) => {
+      postMessage: (msg: { id: string; type: string; payload?: unknown }) => {
+        if (msg.type === 'search') searches.push(msg.payload);
         const data = msg.type === 'hello' ? { protocolVersion: 1, capabilities: ['media-context-v1'], apiBase: 'http://fixture.invalid/token', settings: initialSettings, settingsRevision: 0, stateSequence: sequence }
-          : msg.type === 'search' ? { animes: [{ animeId: 1, animeTitle: '匹配来源' }] }
+          : msg.type === 'search' ? { animes: [{ animeId: 1, animeTitle: refined && searches.length === 1 ? '示例电视剧 第二季' : '匹配来源' }], ...(refined && searches.length === 1 ? { seasonRefined: true } : {}) }
           : msg.type === 'comments' ? { count: 23 }
           : { bangumi: { episodes: [{ episodeId: 10, episodeNumber: 1 }, { episodeId: 170, episodeNumber: 17 }, { episodeId: 180, episodeNumber: 18 }] } };
         setTimeout(() => {
@@ -90,17 +93,25 @@ test('detected title chooses its own episode, not an unrelated manual search', a
         }, 10);
       },
     } } });
-  }, { initialPlayer: emptyPlayer, initialSettings: defaultSettings });
+  }, { initialPlayer: emptyPlayer, initialSettings: defaultSettings, refined });
   await page.goto('/');
   await page.getByRole('button', { name: '手动搜索 / 换源', exact: true }).click();
   await page.getByRole('button', { name: '使用播放器片名', exact: false }).click();
   await expect(page.getByLabel('当前分集')).toHaveValue('170');
+  if (refined) await page.screenshot({ path: testInfo.outputPath('season-refined-search.png'), animations: 'disabled' });
   await page.getByRole('button', { name: '加载这一集的弹幕' }).click();
   await expect(page.getByText('23 条弹幕已准备')).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-player', { detail: { title: '示例电视剧', episodeNumber: 18, syncMode: 'automatic', state: 'playing', positionMs: 0 } })));
-  await expect(page.getByLabel('当前分集')).toHaveValue('180');
-  await expect(page.getByText('23 条弹幕已准备')).toBeVisible();
+  if (refined) await expect(page.getByLabel('当前分集')).toHaveCount(0);
+  else {
+    await expect(page.getByLabel('当前分集')).toHaveValue('180');
+    await expect(page.getByText('23 条弹幕已准备')).toBeVisible();
+  }
   await page.getByLabel('正在看什么？').fill('三体');
   await page.getByRole('button', { name: '搜索弹幕来源' }).click();
   await expect(page.getByLabel('当前分集')).toHaveValue('10');
+  expect(await page.evaluate(() => (window as unknown as { fixtureSearches: unknown[] }).fixtureSearches)).toEqual([
+    { apiBase: 'http://fixture.invalid/token', value: '示例电视剧', expectedMediaRevision: 1 },
+    { apiBase: 'http://fixture.invalid/token', value: '三体' },
+  ]);
 });

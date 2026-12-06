@@ -106,7 +106,8 @@ public sealed class DesktopWindow : Form
         startup=new StartupRegistration(root);
         tray=new DesktopTray(root,OpenWorkbench,RequestExit,(anchor,wasVisible)=>{if(wasVisible || Visible)HideWorkbench();else OpenWorkbenchAt(anchor);},()=>Visible);
         flyout=new TrayFlyout(this,()=>tray.MenuVisible);
-        automaticMatcher=new AutomaticMatcher(api.FetchAsync,ApplyAutomaticMatch,OnAutomaticState,message=>tray.ShowFailure(message),localApi==null ? 0 : 3);
+        automaticMatcher=new AutomaticMatcher(api.FetchAsync,ApplyAutomaticMatch,OnAutomaticState,message=>tray.ShowFailure(message),localApi==null ? 0 : 3)
+        { ResolveSeries=dataProfile=="app" ? BmhSeriesSearch.ResolveForPlayerAsync : null };
         CommentsLoaded+=comments=>overlay.SetComments(comments,presentationTicket);
         SettingsUpdated+=overlay.SetSettings;
         ManualClockUpdated+=(position,playing)=>sync.Manual(position,playing,Monotonic.Now);
@@ -238,6 +239,8 @@ public sealed class DesktopWindow : Form
     {
         sample=probe.Latest; double now=Monotonic.Now;
         string media=sample.Title.Length>0 ? sample.Title+"#"+sample.EpisodeNumber : lastMedia;
+        if(sample.Title.Length>0 && sample.EpisodeNumber>0 && sample.Window!=null)
+            media+="\n"+sample.Window.Title;
         if (sample.Title.Length>0 && lastMedia!=media)
         {
             mediaRevision++;
@@ -256,7 +259,7 @@ public sealed class DesktopWindow : Form
             toolbarTimer.Tick+=(_,_)=>UpdateToolbar();
             toolbarTimer.Start();
         }
-        automaticMatcher?.Observe(apiBase,identified && (localApi==null || apiBase.Length>0) ? sample.Title : "",sample.EpisodeNumber,mediaRevision);
+        automaticMatcher?.Observe(apiBase,identified && (localApi==null || apiBase.Length>0) ? sample.Title : "",sample.EpisodeNumber,mediaRevision,video);
     }
     private void UpdateToolbar()
     {
@@ -543,14 +546,15 @@ public sealed class DesktopWindow : Form
                     requestedSource=label.GetString()??"";
                 }
                 if (string.IsNullOrWhiteSpace(value) || value.Length>500) throw new ArgumentException("请求内容为空或过长。");
+                bool playerSearch=type=="search" && payload.TryGetProperty("expectedMediaRevision",out _);
                 long expectedMediaRevision=0;
-                if (type=="comments" && (!payload.TryGetProperty("expectedMediaRevision",out var expected) || expected.ValueKind!=JsonValueKind.Number || !expected.TryGetInt64(out expectedMediaRevision) || expectedMediaRevision<0 || expectedMediaRevision>9007199254740991L))
+                if ((type=="comments" || playerSearch) && (!payload.TryGetProperty("expectedMediaRevision",out var expected) || expected.ValueKind!=JsonValueKind.Number || !expected.TryGetInt64(out expectedMediaRevision) || expectedMediaRevision<0 || expectedMediaRevision>9007199254740991L))
                 {
                     commandCode="media-context-required";
                     throw new ArgumentException("弹幕请求缺少有效的媒体版本，请重新打开新版工作台。");
                 }
                 UpdatePlayer();
-                if (type=="comments" && expectedMediaRevision!=mediaRevision)
+                if ((type=="comments" || playerSearch) && expectedMediaRevision!=mediaRevision)
                 {
                     commandCode="media-changed"; PushState();
                     throw new InvalidOperationException("播放器已切换，请核对分集并重新加载弹幕。");
@@ -561,10 +565,26 @@ public sealed class DesktopWindow : Form
                 overlay.SetStatus(requestNoticeTicket,type=="search" ? "matching" : "loading",type=="search" ? "搜索弹幕源" : "已发现弹幕，进行装载");
                 apiBase=requestedBase;
                 pending.Cancel(); pending.Dispose(); pending=new(); int current=++revision;
-                var body=await api.FetchAsync(apiBase,type,value,pending.Token);
+                var stop=pending.Token;
+                var window=playerSearch && value==sample.Title && SeriesIdentity.Parse(sample.Title).Season==0 ? sample.Window : null;
+                System.Text.Json.Nodes.JsonObject body=null;
+                if(window!=null)
+                {
+                    var identity=await BmhSeriesSearch.ResolveForPlayerAsync(window,sample.EpisodeNumber,stop);
+                    CheckPlayerSearch(current,window);
+                    if(identity!=null)
+                    {
+                        string query=identity.SearchQueries()[0];
+                        try {body=BmhSeriesSearch.SeasonSources(await api.FetchAsync(requestedBase,"search",query,stop),identity);}
+                        catch(InvalidOperationException error) when(error is not (ApiRateLimitException or ApiAuthenticationException)){}
+                        CheckPlayerSearch(current,window);
+                    }
+                }
+                body??=await api.FetchAsync(requestedBase,type,value,stop);
                 if (closing || current!=revision) throw new OperationCanceledException();
                 UpdatePlayer();
                 if (closing || current!=revision) throw new OperationCanceledException();
+                if(window!=null)CheckPlayerSearch(current,window);
                 if (type=="comments")
                 {
                     var comments=await Task.Run(()=>ApiClient.ParseComments(body));
@@ -592,5 +612,14 @@ public sealed class DesktopWindow : Form
             string code=type=="update-settings" ? settingsCommitted ? "settings-outcome-unknown" : "settings-not-applied" : type=="set-appearance" ? appearanceCommitted ? "appearance-outcome-unknown" : "appearance-not-applied" : commandCode;
             Send(new { type="response", id, ok=false, error, code });
         }
+    }
+
+    private void CheckPlayerSearch(int current,VideoWindow window)
+    {
+        if(closing || current!=revision)throw new OperationCanceledException();
+        UpdatePlayer();
+        var observed=sample.Window;
+        if(current!=revision || observed==null || observed.Handle!=window.Handle || observed.ProcessId!=window.ProcessId || observed.Title!=window.Title)
+            throw new OperationCanceledException();
     }
 }

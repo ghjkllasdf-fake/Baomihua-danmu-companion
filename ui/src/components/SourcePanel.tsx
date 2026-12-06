@@ -13,6 +13,7 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
   const [followPlayer, setFollowPlayer] = useState(true);
   const version = useRef(0);
   const searchedTitle = useRef('');
+  const seasonRefined = useRef(false);
   useEffect(() => { if (active && !keyword && player.title) setKeyword(player.title); }, [active, player.title]);
   const boundTitle = useRef(''), observedMedia = useRef(playback);
   const isCurrent = (current: number, epoch: number) => current === version.current && epoch === getPlayback().identityEpoch;
@@ -26,7 +27,8 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
     const changedContext = playback.bindingEpoch !== observedMedia.current.bindingEpoch || previousTitle !== player.title.trim();
     observedMedia.current = playback;
     version.current++; setBusy(''); setError('');
-    if (changedContext) {
+    if (changedContext || seasonRefined.current) {
+      seasonRefined.current = false;
       boundTitle.current = ''; searchedTitle.current = ''; setResults([]); setAnimeId(''); setEpisodes([]); setEpisodeId('');
       setKeyword(current => !current || current === previousTitle ? player.title : current);
       setNotice(player.title ? '播放器已切换作品或重新识别，请重新匹配弹幕来源。' : '播放器信息暂不可用，请在恢复后重新选择来源。');
@@ -49,7 +51,7 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
     try {
       const result = await request('comments', { apiBase: base, value: id, expectedMediaRevision: player.mediaRevision, sourceTitle: results.find(anime => String(anime.animeId) === animeId)?.animeTitle || '手动选择的来源' });
       if (!isCurrent(current, media)) return;
-      boundTitle.current = searchedTitle.current === player.title.trim() && episodes.some(e => String(e.episodeId) === id && Number(e.episodeNumber) === player.episodeNumber) ? player.title.trim() : '';
+      boundTitle.current = !seasonRefined.current && searchedTitle.current === player.title.trim() && episodes.some(e => String(e.episodeId) === id && Number(e.episodeNumber) === player.episodeNumber) ? player.title.trim() : '';
       onLoaded(result.count); setNotice(result.count ? player.title ? `已载入 ${result.count.toLocaleString()} 条弹幕，请留意播放器同步状态。` : `已下载 ${result.count.toLocaleString()} 条弹幕。打开视频后，请核对分集并重新载入。` : '这个来源没有弹幕，可切换其他版本。');
     } catch (e) { if (isCurrent(current, media)) setError(e instanceof Error ? e.message : '加载失败。'); }
     finally { if (isCurrent(current, media)) setBusy(''); }
@@ -63,21 +65,24 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
       if (!isCurrent(current, media)) return;
       const list = result.bangumi?.episodes ?? []; setEpisodes(list);
       const matchesPlayer = Boolean(player.title) && searchedTitle.current === player.title.trim() && (player.episodeNumber ?? 0) > 0;
-      const chosen = matchesPlayer ? list.find(e => Number(e.episodeNumber) === player.episodeNumber) : list[0];
+      const matching = matchesPlayer ? list.filter(e => Number(e.episodeNumber) === player.episodeNumber) : [];
+      const chosen = seasonRefined.current && matching.length !== 1 ? undefined : matchesPlayer ? matching[0] : list[0];
       setEpisodeId(chosen ? String(chosen.episodeId) : '');
-      setNotice(matchesPlayer && list.length && !chosen ? `当前来源没有第 ${player.episodeNumber} 集，请换源或手动选择。` : list.length ? `找到 ${list.length} 个分集，请选择当前播放的一集。` : '该来源没有可用分集。');
+      setNotice(matchesPlayer && list.length && !matching.length ? `当前来源没有第 ${player.episodeNumber} 集，请换源或手动选择。` : list.length ? `找到 ${list.length} 个分集，请选择当前播放的一集。` : '该来源没有可用分集。');
     } catch (e) { if (isCurrent(current, media)) setError(e instanceof Error ? e.message : '读取失败。'); }
     finally { if (isCurrent(current, media)) setBusy(''); }
   }
-  async function search(title = keyword) {
+  async function search(title = keyword, fromPlayer = false) {
     if (identityEpoch !== getPlayback().identityEpoch) return;
     if (!title.trim()) { setError('请输入片名，或从播放器读取。'); return; }
     searchedTitle.current = title.trim();
+    seasonRefined.current = false;
     boundTitle.current = '';
     const current = ++version.current, media = identityEpoch; setBusy('正在寻找弹幕来源…'); setError(''); setResults([]); setEpisodes([]); setAnimeId(''); setEpisodeId('');
     try {
-      const response = await request('search', { apiBase: base, value: title.trim() });
+      const response = await request('search', { apiBase: base, value: title.trim(), ...(fromPlayer ? { expectedMediaRevision: player.mediaRevision } : {}) });
       if (!isCurrent(current, media)) return;
+      seasonRefined.current = response.seasonRefined === true;
       const list = response.animes ?? []; setResults(list);
       if (list.length) { setAnimeId(String(list[0].animeId)); setNotice(`找到 ${list.length} 个匹配，选对年份和来源，弹幕才对味。`); }
       else setNotice('暂时没有找到，试试作品原名或去掉年份。');
@@ -91,7 +96,7 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
     <form onSubmit={e => { e.preventDefault(); void search(); }}>
       <label className="field-label" htmlFor="keyword">正在看什么？</label>
       <div className="search-box"><input id="keyword" value={keyword} placeholder="输入片名或剧集名称" onChange={e => setKeyword(e.target.value)} /><button disabled={!connected || Boolean(busy)} aria-label="搜索弹幕来源" type="submit">↗</button></div>
-      <button type="button" className="text-button detect-button" disabled={!connected || !player.title || Boolean(busy)} onClick={() => { setKeyword(player.title); void search(player.title); }}>↳ 使用播放器片名</button>
+      <button type="button" className="text-button detect-button" disabled={!connected || !player.title || Boolean(busy)} onClick={() => { setKeyword(player.title); void search(player.title, true); }}>↳ 使用播放器片名</button>
     </form>
     <div className="source-results" aria-busy={Boolean(busy)}>
       <div className="list-heading"><span>匹配作品</span><span>{results.length ? `${results.length} 个来源` : '等待搜索'}</span></div>
