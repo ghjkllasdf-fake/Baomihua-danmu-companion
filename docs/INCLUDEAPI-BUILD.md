@@ -1,9 +1,9 @@
 # Building includeAPI
 
-This guide covers the `0.2.5` stable version.
+This guide covers the `0.2.5.1` stable version.
 
-This is an additional native variant, alongside the ordinary installer
-and Portable. It does not replace old release assets or tags. Runtime behavior
+includeAPI is one of the two Windows x64 installers, alongside the standard
+edition. Runtime behavior
 and source settings are described in `INCLUDEAPI-USER-GUIDE.md`; prepare the
 pinned native toolchain as described in `DEVELOPMENT.md`. End users do not
 install global build tools.
@@ -63,28 +63,29 @@ Commit reviewed sources before the final build. Replace VERSION below with the
 `<Version>` value in `desktop/NativeCommon.props`; do not copy a version from an older Release:
 
 ```text
-node scripts/build-release.mjs --version VERSION
-node scripts/build-release.mjs --version VERSION --include-api
-node scripts/build-corresponding-source.mjs --version VERSION
-node scripts/test-release.mjs --version VERSION --evidence artifacts/includeapi-validation/final-standard
-node scripts/test-release.mjs --version VERSION --include-api --evidence artifacts/includeapi-validation/final-includeapi
+node scripts/build-release.mjs --version VERSION --installer-only
+node scripts/build-release.mjs --version VERSION --installer-only --include-api
+node scripts/test-release.mjs --version VERSION --installer-payload STANDARD_PAYLOAD --evidence artifacts/includeapi-validation/final-standard
+node scripts/test-release.mjs --version VERSION --include-api --installer-payload INCLUDEAPI_PAYLOAD --evidence artifacts/includeapi-validation/final-includeapi
 ```
 
-Use a new evidence directory for each test run. Keep BaoMiHua closed for offline
+Use the payload paths reported by the corresponding build commands and a new
+evidence directory for each test run. Keep BaoMiHua closed for offline
 artifact/lifecycle QA, then explicitly conduct actual movie acceptance on the
-same final payload. The installer and Portable of each variant share one
-manifest-hashed payload. Ordinary builds retain a 210 MiB budget; includeAPI
+same final payload. Each installer has a manifest-hashed payload. Ordinary
+builds retain a 210 MiB budget; includeAPI
 has a separate 400 MiB budget and exact API inventory. Runtime PowerShell,
 batch wrappers, private credentials and private WebView2 remain prohibited.
 The includeAPI 16,384-file ceiling does not apply to ordinary manifests.
 
-The separate corresponding-source ZIP contains tracked project source,
+The includeAPI installer includes `licenses/CorrespondingSource/DanmuCompanion-VERSION-corresponding-source.zip`,
+relative to the installed application directory. That ZIP contains tracked project source,
 original/modified upstream trees, exact patches, full pinned source archives,
 npm input archives, notices and build controls. Nested source archives are
 allowed only under their locked `archives/` paths. They may retain upstream
-compiled test fixtures; this source asset is not described as binary-free and
-is never copied into application runtime payloads. Runtime allowlists are not
-relaxed by the source-archive rules. Complete inventories, hash checks, source
+compiled test fixtures. The runtime payload includes the corresponding source
+as a single archive under `licenses/CorrespondingSource/`, capped at 128 MiB.
+Complete inventories, hash checks, source
 stability checks and no-overwrite guards bind the source archive to the same
 clean commit as the EXE packages. Byte matching does not replace review of
 source completeness or license obligations.
@@ -101,8 +102,8 @@ These build commands do not push, merge, tag or publish. Publication requires
 separate user authorization after final-byte, real-source and license checks.
 Use a draft Release, verify uploaded assets by downloaded bytes, then publish
 with the concise version title and Changelog-only notes. Mark `-beta.N` versions
-as prereleases and `0.2.5` as stable. Do not rewrite old assets/tags. The
-corresponding-source asset and checksums must remain available with the executable release.
+as prereleases and `0.2.5.1` as stable. Do not rewrite old assets or tags. Publish
+the two EXE installers and list their SHA-256 hashes in the release notes.
 
 The withdrawn 0.2.3 had a one-time authorized same-version republication. It
 does not change the normal no-rewrite rule. Old digests and withdrawal evidence
