@@ -25,7 +25,7 @@ export interface Commands {
   'set-local-sources': Command<{ sources: string[] }, LocalApi>;
   'get-startup': Command<never, { enabled: boolean }>;
   'set-startup': Command<{ enabled: boolean }, { enabled: boolean }>;
-  search: Command<ApiPayload, { animes: Anime[] }>;
+  search: Command<ApiPayload & { expectedMediaRevision?: number }, { animes: Anime[]; seasonRefined?: true }>;
   episodes: Command<ApiPayload, { bangumi: { episodes: Episode[] } }>;
   comments: Command<ApiPayload & { expectedMediaRevision: number; sourceTitle?: string }, { count: number }>;
   'manual-clock': Command<Clock, Clock>;
@@ -59,14 +59,15 @@ export function validPayload(type: CommandType, value: unknown): boolean {
     case 'configure-api': return keys(value, ['apiBase']) && validPayload('search', { apiBase: value.apiBase, value: 'configuration' });
     case 'save-api': return keys(value, ['apiBase']) && (value.apiBase === '' || validPayload('configure-api', value));
     case 'search': case 'episodes': case 'comments': {
-      const expected = type === 'comments' ? ['apiBase', 'value', 'expectedMediaRevision', ...(Object.hasOwn(value, 'sourceTitle') ? ['sourceTitle'] : [])] : ['apiBase', 'value'];
+      const playerSearch = type === 'search' && Object.hasOwn(value, 'expectedMediaRevision');
+      const expected = type === 'comments' ? ['apiBase', 'value', 'expectedMediaRevision', ...(Object.hasOwn(value, 'sourceTitle') ? ['sourceTitle'] : [])] : ['apiBase', 'value', ...(playerSearch ? ['expectedMediaRevision'] : [])];
       if (!keys(value, expected) || !text(value.value, 500) || !text(value.apiBase, 2048)) return false;
       if (type === 'comments' && Object.hasOwn(value, 'sourceTitle') && (typeof value.sourceTitle !== 'string' || value.sourceTitle.length > 500)) return false;
       try {
         const url = new URL(String(value.apiBase));
         if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.href.includes('?') || url.href.includes('#')) return false;
       } catch { return false; }
-      return type !== 'comments' || revision(value.expectedMediaRevision);
+      return (type !== 'comments' && !playerSearch) || revision(value.expectedMediaRevision);
     }
     default: return false;
   }
@@ -84,7 +85,7 @@ export function validResult<K extends CommandType>(type: K, value: unknown): val
     case 'configure-api': return value.configured === true;
     case 'save-api': return keys(value, ['apiBase', 'saved']) && typeof value.saved === 'boolean' &&
       typeof value.apiBase === 'string' && value.saved === Boolean(value.apiBase) && validPayload('save-api', { apiBase: value.apiBase });
-    case 'search': return Array.isArray(value.animes) && value.animes.length <= 10000 && value.animes.every(item => record(item) && scalar(item.animeId) && text(item.animeTitle, 500));
+    case 'search': return (!Object.hasOwn(value, 'seasonRefined') || value.seasonRefined === true) && Array.isArray(value.animes) && value.animes.length <= 10000 && value.animes.every(item => record(item) && scalar(item.animeId) && text(item.animeTitle, 500));
     case 'episodes': return record(value.bangumi) && Array.isArray(value.bangumi.episodes) && value.bangumi.episodes.length <= 10000 && value.bangumi.episodes.every(item =>
       record(item) && scalar(item.episodeId) && (item.episodeNumber === undefined || scalar(item.episodeNumber)) &&
       (item.episodeTitle === undefined || typeof item.episodeTitle === 'string' && item.episodeTitle.length <= 500));

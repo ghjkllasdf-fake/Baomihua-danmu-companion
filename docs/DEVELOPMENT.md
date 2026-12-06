@@ -116,8 +116,11 @@ Microsoft.Extensions.Primitives.dll                       2.1.1
 
 能力退化边界：标题没有季数、首页／最近观看缓存无有效证据，且首次打开尚无已确认的连播季数时，会安全返回季数未知，需要手动选片／选集。旧版仅靠媒体库详情页 UIA 才能识别的场景不再自动识季，因此不能视为季数识别完全无退化。不得为保持旧覆盖率而恢复生产 UIA 回退。title/cache/连续换集及 fresh-SMTC 的失效拒绝检查应针对实际无 UIA 路径；旧可访问性解析测试通过不证明该生产路径的覆盖完整。
 
+手动点击「使用播放器片名」时，如果已有集号和分集名但缺少季号，伴侣可调用网易爆米花 AI Skill 提供的本地 `bmh-cli.exe`。仅在播放器窗口存在且 CLI 报告服务就绪时查询，CLI 查询总预算为 4 秒。只有同名作品和分集都能唯一对应，才优先显示该季的弹幕搜索结果。CLI 缺失、查询失败、证据含糊或弹幕服务没有该季独立来源时，继续按原片名搜索。使用 CLI 确认的候选在检测到换集后清除，直接输入片名和后台自动匹配沿用原流程。上游 CLI 的搜索和分集命令有自动启动行为，如果播放器恰好在检查后退出，仍可能被 CLI 拉起。
+
 ```text
 .deps\dotnet\dotnet.exe run --project tests/NativeDistribution/NativeDistribution.csproj -c Release -- --season-match-tests
+.deps\dotnet\dotnet.exe run --project tests/NativeDistribution/NativeDistribution.csproj -c Release -- --bmh-series-search-tests
 .deps\dotnet\dotnet.exe run --project tests/NativeDistribution/NativeDistribution.csproj -c Release -- --season-identity-tests
 .deps\dotnet\dotnet.exe run --project tests/NativeDistribution/NativeDistribution.csproj -c Release -- --seek-recovery-tests
 ```
