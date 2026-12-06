@@ -20,12 +20,15 @@ export function releaseNames(version, includeApi = false) {
   return { base, installer: `${base}-setup.exe`, portable: `${base}-portable.zip` };
 }
 
-export function renderApiNotice(files, template, version) {
+export function renderApiNotice(files, template, version, bundledSource = false) {
   releaseNames(version);
   const path = 'api/THIRD-PARTY-NOTICES.md';
   if (files.filter(record => record.path === path).length !== 1 || !template.includes('DanmuCompanion-VERSION-corresponding-source.zip'))
     throw new Error('Current API notice template or prepared notice record is missing.');
-  const bytes = Buffer.from(template.replaceAll('DanmuCompanion-VERSION-corresponding-source.zip', `DanmuCompanion-${version}-corresponding-source.zip`)
+  const access = bundledSource ? template.replace(/release\r?\nasset\./, 'archive shipped in the installation directory.')
+    .replace(/Release source access:[\s\S]*?(?=\r?\nThe included software)/,
+      `Source access: the installer includes licenses/CorrespondingSource/DanmuCompanion-${version}-corresponding-source.zip.`) : template;
+  const bytes = Buffer.from(access.replaceAll('DanmuCompanion-VERSION-corresponding-source.zip', `DanmuCompanion-${version}-corresponding-source.zip`)
     .replaceAll('https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases.', `https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/tag/v${version}.`), 'utf8');
   const generated = { path, length: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
   return { bytes, files: files.map(record => record.path === path ? generated : record) };
@@ -72,6 +75,7 @@ export function allowedEntry(path, apiEntries = null) {
   if (parts[0].toLowerCase() === 'webview2runtime') return false;
   if (/\.(?:ps1|psm1|psd1|bat|cmd|pdb|cs|csproj|lnk)$/i.test(path)) return false;
   if (path.startsWith('api/')) return apiEntries?.has(path) ?? false;
+  if (bundledSourceEntry(path)) return apiEntries !== null;
   return /^(DanmuCompanion(?:\.Probe)?\.exe|MicrosoftEdgeWebview2Setup\.exe|createdump\.exe|README\.md|LICENSE|DISTRIBUTION-LICENSE\.txt|THIRD-PARTY-NOTICES\.md|install-files\.txt|manifest\.json)$/.test(path) ||
     /^DanmuCompanion(?:\.Probe)?\.(?:deps|runtimeconfig)\.json$/.test(path) ||
     /^[A-Za-z0-9_.-]+\.dll$/.test(path) ||
@@ -81,14 +85,24 @@ export function allowedEntry(path, apiEntries = null) {
     /^licenses\/[A-Za-z0-9_.-]+\/(?:LICENSE|[A-Za-z0-9_.-]+\.(?:txt|rtf|json|nuspec|html|md))$/i.test(path);
 }
 
+function bundledSourceEntry(path) {
+  return /^licenses\/CorrespondingSource\/DanmuCompanion-\d+(?:\.\d+){2,3}(?:-beta\.\d+)?-corresponding-source\.zip$/.test(path);
+}
+
 export function assertPayloadBudget(records, extraBytes = 0, includeApi = false) {
   let total = extraBytes;
+  let sourceBytes = 0, sourceArchives = 0;
   for (const file of records) {
     if (!Number.isSafeInteger(file.length) || file.length < 0) throw new Error('Invalid payload length.');
+    if (bundledSourceEntry(file.path)) {
+      if (!includeApi || ++sourceArchives > 1 || file.length > 128 * 1024 * 1024) throw new Error('Invalid bundled corresponding-source size or variant.');
+      sourceBytes = file.length;
+      continue;
+    }
     total += file.length;
   }
   if (!Number.isSafeInteger(total) || total < 0 || total > (includeApi ? 400 : 210) * 1024 * 1024) throw new Error('Payload exceeds its variant budget.');
-  return total;
+  return total + sourceBytes;
 }
 
 export async function fileHash(path, algorithm = 'sha256') {
