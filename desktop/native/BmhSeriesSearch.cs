@@ -32,7 +32,11 @@ internal static class BmhSeriesSearch
         deadline.CancelAfter(TimeSpan.FromSeconds(4));
         try
         {
-            return await ResolveAsync(identity,(args,token)=>NativeWindows.IsPlayerProcess(window) ? RunAsync(executable,args,token) : Task.FromResult<JsonObject>(null),deadline.Token).ConfigureAwait(false);
+            return await ResolveAsync(identity,(args,token)=>{
+                var current=NativeWindows.Read(window.Handle);
+                return current!=null && current.ProcessId==window.ProcessId && current.Title==window.Title && NativeWindows.IsPlayerProcess(current)
+                    ? RunAsync(executable,args,token) : Task.FromResult<JsonObject>(null);
+            },deadline.Token).ConfigureAwait(false);
         }
         catch(OperationCanceledException) when(!stop.IsCancellationRequested && deadline.IsCancellationRequested){return null;}
         catch(Exception error) when(error is IOException or JsonException or Win32Exception or UnauthorizedAccessException or InvalidOperationException)

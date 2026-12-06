@@ -106,7 +106,8 @@ public sealed class DesktopWindow : Form
         startup=new StartupRegistration(root);
         tray=new DesktopTray(root,OpenWorkbench,RequestExit,(anchor,wasVisible)=>{if(wasVisible || Visible)HideWorkbench();else OpenWorkbenchAt(anchor);},()=>Visible);
         flyout=new TrayFlyout(this,()=>tray.MenuVisible);
-        automaticMatcher=new AutomaticMatcher(api.FetchAsync,ApplyAutomaticMatch,OnAutomaticState,message=>tray.ShowFailure(message),localApi==null ? 0 : 3);
+        automaticMatcher=new AutomaticMatcher(api.FetchAsync,ApplyAutomaticMatch,OnAutomaticState,message=>tray.ShowFailure(message),localApi==null ? 0 : 3)
+        { ResolveSeries=dataProfile=="app" ? BmhSeriesSearch.ResolveForPlayerAsync : null };
         CommentsLoaded+=comments=>overlay.SetComments(comments,presentationTicket);
         SettingsUpdated+=overlay.SetSettings;
         ManualClockUpdated+=(position,playing)=>sync.Manual(position,playing,Monotonic.Now);
@@ -238,6 +239,8 @@ public sealed class DesktopWindow : Form
     {
         sample=probe.Latest; double now=Monotonic.Now;
         string media=sample.Title.Length>0 ? sample.Title+"#"+sample.EpisodeNumber : lastMedia;
+        if(sample.Title.Length>0 && sample.EpisodeNumber>0 && sample.Window!=null)
+            media+="\n"+sample.Window.Title;
         if (sample.Title.Length>0 && lastMedia!=media)
         {
             mediaRevision++;
@@ -256,7 +259,7 @@ public sealed class DesktopWindow : Form
             toolbarTimer.Tick+=(_,_)=>UpdateToolbar();
             toolbarTimer.Start();
         }
-        automaticMatcher?.Observe(apiBase,identified && (localApi==null || apiBase.Length>0) ? sample.Title : "",sample.EpisodeNumber,mediaRevision);
+        automaticMatcher?.Observe(apiBase,identified && (localApi==null || apiBase.Length>0) ? sample.Title : "",sample.EpisodeNumber,mediaRevision,video);
     }
     private void UpdateToolbar()
     {

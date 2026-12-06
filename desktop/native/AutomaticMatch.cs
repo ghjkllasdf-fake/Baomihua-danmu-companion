@@ -27,13 +27,14 @@ public sealed class AutomaticMatcher : IDisposable
     private readonly Func<int,int> randomIndex;
     private readonly TimeProvider timeProvider;
     private readonly Func<TimeSpan,CancellationToken,Task> retryDelay;
+    internal Func<VideoWindow,int,CancellationToken,Task<SeriesIdentity>> ResolveSeries {get;init;}
     internal long OperationId=>generation;
     private CancellationTokenSource pending;
     private long generation;
     private long observedMediaRevision;
     private long? manualMediaRevision;
     private string observedApi="",manualApi="";
-    private string key="";
+    private (string Api,string Title,int Episode,long Revision,IntPtr Window,uint Process,string Caption) key;
     private SourceBinding binding;
     private bool disposed;
     // Real movie sources can take almost a minute for a single response.
@@ -64,7 +65,7 @@ public sealed class AutomaticMatcher : IDisposable
         return shuffled.Take(remaining).ToArray();
     }
 
-    public void Observe(string apiBase,string title,int episode,long revision)
+    public void Observe(string apiBase,string title,int episode,long revision,VideoWindow window=null)
     {
         if(disposed)return;
         observedMediaRevision=revision;
@@ -72,7 +73,8 @@ public sealed class AutomaticMatcher : IDisposable
         // Window/title availability is not a media change and must not release a manual choice.
         if(manualMediaRevision==revision && manualApi==apiBase)return;
         manualMediaRevision=null;
-        string next=apiBase+"\n"+title+"\n"+episode+"\n"+revision;
+        var seriesWindow=ResolveSeries!=null && episode>0 && !string.IsNullOrWhiteSpace(title) ? window : null;
+        var next=(apiBase,title,episode,revision,seriesWindow?.Handle??IntPtr.Zero,seriesWindow?.ProcessId??0,seriesWindow?.Title);
         if(next==key)return;
         key=next;Cancel();
         try {if(!string.IsNullOrWhiteSpace(apiBase))apiBase=ApiClient.NormalizeBase(apiBase);} catch(ArgumentException) { }
@@ -82,7 +84,7 @@ public sealed class AutomaticMatcher : IDisposable
             Set(new("waiting","等待爆米花播放视频，识别后自动匹配弹幕。"));return;
         }
         pending=new CancellationTokenSource(RoundTimeout,timeProvider);
-        Completion=Match(apiBase,title,episode,revision,generation,pending.Token);
+        Completion=Match(apiBase,title,episode,revision,generation,seriesWindow,pending.Token);
     }
     public void Suspend()
     {
@@ -102,19 +104,37 @@ public sealed class AutomaticMatcher : IDisposable
         if(!Current(owner))return;
         Set(new("failed",message));notify(message);
     }
-    private async Task Match(string apiBase,string title,int episode,long revision,long owner,CancellationToken stop)
+    private async Task Match(string apiBase,string title,int episode,long revision,long owner,VideoWindow window,CancellationToken stop)
     {
         try
         {
             if(string.IsNullOrWhiteSpace(apiBase))
             {Fail(owner,"未配置弹幕服务，请打开托盘面板填写 API 地址。");return;}
             apiBase=ApiClient.NormalizeBase(apiBase);
+            var identity=SeriesIdentity.Parse(title);
             string failure="未找到弹幕，请打开托盘面板手动搜索或换源。";
             for(int round=1;round<=3;round++)
             {
                 Check(owner,stop);
                 Set(new("matching",$"搜索弹幕源（{round}/3）"));
-                try {if(await MatchRound(apiBase,title,episode,revision,owner,stop))return;}
+                if(round==1 && window!=null && identity.Season==0)
+                {
+                    try
+                    {
+                        var refined=await ResolveSeries(window,episode,stop);
+                        Check(owner,stop);
+                        if(refined!=null)
+                        {
+                            using var priorityDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(15),timeProvider);
+                            using var priorityStop=CancellationTokenSource.CreateLinkedTokenSource(stop,priorityDeadline.Token);
+                            try {if(await MatchRound(apiBase,title,episode,revision,owner,priorityStop.Token,refined,catalogSeason:true))return;}
+                            catch(OperationCanceledException) when(priorityDeadline.IsCancellationRequested) {Check(owner,stop);}
+                        }
+                    }
+                    catch(OperationCanceledException){throw;}
+                    catch(InvalidOperationException error) when(error is not (ApiRateLimitException or ApiAuthenticationException)) {Check(owner,stop);}
+                }
+                try {if(await MatchRound(apiBase,title,episode,revision,owner,stop,identity))return;}
                 catch(OperationCanceledException){throw;}
                 catch(Exception error) when(error is ApiRateLimitException or ApiAuthenticationException){throw;}
                 catch(SeasonAmbiguityException){Check(owner,stop);failure="已找到多季弹幕，但当前视频没有可靠季数；请在爆米花中打开对应季的详情，或在托盘面板手动选择。";}
@@ -133,13 +153,13 @@ public sealed class AutomaticMatcher : IDisposable
         {Fail(owner,error.Message);}
         catch {Fail(owner,"自动匹配失败，请打开托盘面板检查服务并手动重试。");}
     }
-    private async Task<bool> MatchRound(string apiBase,string title,int episode,long revision,long owner,CancellationToken stop)
+    private async Task<bool> MatchRound(string apiBase,string title,int episode,long revision,long owner,CancellationToken stop,SeriesIdentity identity,bool catalogSeason=false)
     {
             Check(owner,stop);
             bool readFailed=false;
             string unavailableSource="";
             int remaining=candidateLimit==0 ? int.MaxValue : candidateLimit;
-            if(binding!=null)
+            if(!catalogSeason && binding!=null)
             {
                 remaining--;
                 var preferred=binding;
@@ -147,7 +167,7 @@ public sealed class AutomaticMatcher : IDisposable
                 {
                     var body=await fetch(apiBase,"episodes",preferred.Id,stop);Check(owner,stop);
                     var episodes=(body["bangumi"] as JsonObject)?["episodes"] as JsonArray;
-                    var reused=episodes==null ? null : await ReadSource(apiBase,title,episode,revision,preferred.Id,preferred.SourceTitle,episodes,owner,stop);
+                    var reused=episodes==null ? null : await ReadSource(apiBase,title,episode,revision,preferred.Id,preferred.SourceTitle,episodes,owner,stop,identity);
                     if(reused!=null)
                     {
                         Apply(apiBase,reused,owner,$"已沿用同剧来源并载入 {reused.Comments.Length:N0} 条弹幕。");
@@ -159,9 +179,9 @@ public sealed class AutomaticMatcher : IDisposable
                 catch {Check(owner,stop);readFailed=true;}
                 unavailableSource=preferred.Id;binding=null;
             }
-            var identity=SeriesIdentity.Parse(title);
             var found=new List<SeasonSource>();
-            foreach(string query in identity.SearchQueries())
+            var queries=identity.SearchQueries();
+            foreach(string query in catalogSeason ? queries.Take(1) : queries)
             {
                 JsonObject search;
                 try{search=await fetch(apiBase,"search",query,stop);Check(owner,stop);}
@@ -171,7 +191,7 @@ public sealed class AutomaticMatcher : IDisposable
                 foreach(var item in (search["animes"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
                 {
                     var source=Source(identity,item["animeId"]?.ToString()??"",item["animeTitle"]?.ToString()??"",episode>0);
-                    if(source!=null && source.Id!=unavailableSource)found.Add(source);
+                    if(source!=null && source.Id!=unavailableSource && (!catalogSeason || source.Season==identity.Season))found.Add(source);
                 }
             }
             var sources=found.OrderBy(s=>s.Rank).DistinctBy(s=>s.Id).ToArray();
@@ -199,7 +219,7 @@ public sealed class AutomaticMatcher : IDisposable
                     var body=await fetch(apiBase,"episodes",source.Id,stop);Check(owner,stop);
                     var episodes=(body["bangumi"] as JsonObject)?["episodes"] as JsonArray;
                     if(episodes==null)continue;
-                    var candidate=await ReadSource(apiBase,title,episode,revision,source.Id,source.Title,episodes,owner,stop);
+                    var candidate=await ReadSource(apiBase,title,episode,revision,source.Id,source.Title,episodes,owner,stop,identity,catalogSeason);
                     if(candidate!=null && (best==null || candidate.Comments.Length>best.Comments.Length))best=candidate;
                 }
                 catch(OperationCanceledException){throw;}
@@ -211,24 +231,24 @@ public sealed class AutomaticMatcher : IDisposable
             if(best!=null)
             {
                 string sampling=candidateLimit>0 ? "随机候选" : "来源";
-                Apply(apiBase,best,owner,$"已自动匹配并载入 {best.Comments.Length:N0} 条弹幕，已比较 {candidates.Length} 个{sampling}；同剧后续集数沿用此来源。");
+                string message=$"已自动匹配并载入 {best.Comments.Length:N0} 条弹幕，已比较 {candidates.Length} 个{sampling}";
+                Apply(apiBase,best,owner,message+(catalogSeason ? "。" : "；同剧后续集数沿用此来源。"),keepBinding:!catalogSeason);
                 return true;
             }
             if(readFailed)throw new InvalidOperationException("弹幕服务读取失败。");
             return false;
     }
-    private void Apply(string apiBase,AutomaticMatchResult result,long owner,string message)
+    private void Apply(string apiBase,AutomaticMatchResult result,long owner,string message,bool keepBinding=true)
     {
         if(!Current(owner))return;
         loaded(result);
         if(!Current(owner))return;
-        binding=new(apiBase,result.Title,result.SourceId,result.SourceTitle);
+        binding=keepBinding ? new(apiBase,result.Title,result.SourceId,result.SourceTitle) : null;
         Set(new("loaded",message,result.SourceTitle));
     }
     private async Task<AutomaticMatchResult> ReadSource(string apiBase,string title,int episode,long revision,string sourceId,string source,
-        JsonArray episodes,long owner,CancellationToken stop)
+        JsonArray episodes,long owner,CancellationToken stop,SeriesIdentity target,bool catalogSeason=false)
     {
-        var target=SeriesIdentity.Parse(title);
         var origin=Source(target,sourceId,source,episode>0);
         if(origin==null)return null;
         var all=episodes.OfType<JsonObject>().Select(e=>new {Node=e,Identity=SeriesIdentity.Parse(e["episodeTitle"]?.ToString()??"")}).ToArray();
@@ -237,10 +257,12 @@ public sealed class AutomaticMatcher : IDisposable
             (e.Identity.Season==0 || target.Season==0 || e.Identity.Season==target.Season) &&
             (e.Identity.Season==0 || origin.Season==0 || e.Identity.Season==origin.Season) &&
             (target.Season<2 || origin.Season>0 || e.Identity.Season==target.Season)).ToArray();
-        var selected=episode>0 ? choices.FirstOrDefault(e=>
+        var matching=episode>0 ? choices.Where(e=>
             (e.Identity.Season>0 && e.Identity.Episode>0 ? e.Identity.Episode :
                 int.TryParse(e.Node["episodeNumber"]?.ToString(),NumberStyles.Integer,CultureInfo.InvariantCulture,out int number) ? number : e.Identity.Episode)==episode)
-            : choices.Length==1 ? choices[0] : null;
+            : choices.Take(choices.Length==1 ? 1 : 0);
+        var candidates=matching.Take(catalogSeason ? 2 : 1).ToArray();
+        var selected=candidates.Length==1 ? candidates[0] : null;
         string id=selected?.Node["episodeId"]?.ToString()??"";
         if(id.Length is <1 or >500)return null;
         Set(new("loading","已发现弹幕，进行装载"));

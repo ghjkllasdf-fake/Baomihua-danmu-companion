@@ -40,6 +40,7 @@ internal static class DistributionTests
             if(args.Length>0 && args[0]=="--retry-match-tests"){RetryMatchTests.Run().GetAwaiter().GetResult();return 0;}
             if(args.Length>0 && args[0]=="--season-match-tests"){SeasonMatchTests.Run().GetAwaiter().GetResult();return 0;}
             if(args.Length==1 && args[0]=="--bmh-series-search-tests"){BmhSeriesSearchTests.Run().GetAwaiter().GetResult();return 0;}
+            if(args.Length==1 && args[0]=="--matching-deadline-tests"){MatchingDeadlineTests.Run().GetAwaiter().GetResult();return 0;}
             if(args.Length>0 && args[0]=="--season-identity-tests"){SeriesIdentityTests.Run();return 0;}
             if(args.Length==2 && args[0]=="--season-live-sampler"){SeasonLiveEvidence.RunSampler(int.Parse(args[1]));return 0;}
             if(args.Length==2 && args[0]=="--seek-live-sampler"){SeasonLiveEvidence.Trace(int.Parse(args[1]));return 0;}
