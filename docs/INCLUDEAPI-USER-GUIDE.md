@@ -1,10 +1,10 @@
-# 爆米花弹幕伴侣 0.2.5.1 includeAPI
+# 爆米花弹幕伴侣 0.2.6 includeAPI
 
 内置服务版会随伴侣自动启动本机弹幕服务，无需自己填写服务地址，也不用另装 Node、npm、.NET 或 PowerShell。请自行安装网易爆米花播放器并准备视频；搜索和获取弹幕仍需要联网。
 
 ## 安装和运行
 
-- **安装版**：运行 `DanmuCompanion-0.2.5.1-win-x64-includeAPI-setup.exe`，选择当前用户可写的本地专用文件夹。开始菜单条目为“爆米花弹幕伴侣 includeAPI”。
+- **安装版**：运行 `DanmuCompanion-0.2.6-win-x64-includeAPI-setup.exe`，选择当前用户可写的本地专用文件夹。开始菜单条目为“爆米花弹幕伴侣 includeAPI”。
 
 程序使用系统 WebView2 运行环境（最低 124）。缺少时安装版会联网安装。下载包大小不等于解压后的占用空间；实际占用以包内文件为准，系统共享组件和个人缓存另计。
 
@@ -44,4 +44,4 @@
 
 ## 第三方许可
 
-本版包含独立许可的上游 danmu_api、本机适配器和依赖。上游根 LICENSE 为 AGPL-3.0，包元数据另写 ISC；本项目按根许可证提供相应源码和修改补丁，不将它们重标为 MIT。详见包内 `THIRD-PARTY-NOTICES.md`、`licenses/` 和 `api/`；完整对应源码和构建／替换说明见安装目录中的 `licenses/CorrespondingSource/DanmuCompanion-0.2.5.1-corresponding-source.zip`。
+本版包含独立许可的上游 danmu_api、本机适配器和依赖。上游根 LICENSE 为 AGPL-3.0，包元数据另写 ISC；本项目按根许可证提供相应源码和修改补丁，不将它们重标为 MIT。详见包内 `THIRD-PARTY-NOTICES.md`、`licenses/` 和 `api/`；完整对应源码和构建／替换说明见安装目录中的 `licenses/CorrespondingSource/DanmuCompanion-0.2.6-corresponding-source.zip`。
