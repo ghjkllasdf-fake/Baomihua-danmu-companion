@@ -1,10 +1,14 @@
 using System;
-using System.ComponentModel;
+using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading;
@@ -13,6 +17,11 @@ using Microsoft.Diagnostics.Runtime;
 using Microsoft.Win32.SafeHandles;
 
 namespace Popcorn;
+
+internal sealed record LayoutField(string Name,string Type,bool IsStatic);
+internal sealed record LayoutProperty(string Name,string ReturnType,string DirectField);
+internal sealed record LayoutType(string Name,IReadOnlyList<LayoutField> Fields,IReadOnlyList<LayoutProperty> Properties);
+internal interface IPlaybackLayoutSource { LayoutType Type(string name); }
 
 internal sealed class NativePlayerRateSource : IDisposable
 {
@@ -66,7 +75,9 @@ internal sealed class NativePlayerRateSource : IDisposable
             {
                 try{if(binding.TryRead(out double rate))return rate;}
                 catch(Exception error) when(error is not OutOfMemoryException){}
-                binding.Dispose();binding=null;
+                // A missing native rate is not a broken playback binding. Keep
+                // position/state reads alive and let the clock calibrate speed.
+                return null;
             }
             if(!discovering && Monotonic.Now>=retryAt)
             {
@@ -98,23 +109,65 @@ internal sealed class NativePlayerRateSource : IDisposable
         }
         return null;
     }
-    private static string ArtifactHash(string path)
+
+    internal sealed record PlayerProfile(Guid Mvid,string AppHost,string ServicePlayer,string NativePlayer,string NativeType,
+        string NativeHandle,string Position,string Duration,string State,string Disposed);
+
+    // Resolve the playback shape from metadata, not from a version whitelist.
+    // The same direct-field properties and native-field shape are accepted on
+    // every compatible BaoMiHua build; ambiguity still reports unsupported.
+    internal static PlayerProfile ResolveProfile(IPlaybackLayoutSource source)
     {
-        if(!File.Exists(path))return "";
-        using var file=File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(file));
+        var player=source.Type("Filmly.Playback.MediaPlayerKitPlayer");
+        if(player==null)return null;
+        string position=Direct(player,"Position","System.TimeSpan");
+        string duration=Direct(player,"NaturalDuration","System.TimeSpan");
+        string state=Direct(player,"PlaybackState","Windows.Media.Playback.MediaPlaybackState");
+        if(position.Length==0 || duration.Length==0 || state.Length==0)return null;
+        string disposed=Direct(player,"IsDisposed","System.Boolean");
+        if(disposed.Length==0)disposed=Direct(player,"Disposed","System.Boolean");
+        string nativePlayer="",nativeType="";
+        foreach(var field in player.Fields)
+        {
+            if(field.IsStatic || !field.Type.StartsWith("a.",StringComparison.Ordinal))continue;
+            var native=source.Type(field.Type);
+            if(native==null || native.Fields.Count(item=>!item.IsStatic && item.Type=="System.IntPtr")!=1)continue;
+            if(nativePlayer.Length>0)return null;
+            nativePlayer=field.Name;nativeType=field.Type;
+        }
+        if(nativePlayer.Length==0)return null;
+        var nativeTypeShape=source.Type(nativeType);
+        var handle=nativeTypeShape.Fields.Where(item=>!item.IsStatic && item.Type=="System.IntPtr").Single();
+        var service=source.Type("Filmly.Services.MediaPlayerKitService");
+        if(service==null)return null;
+        string servicePlayer=Unique(service,"Filmly.Playback.MediaPlayerKitPlayer");
+        if(servicePlayer.Length==0)return null;
+        var app=source.Type("Filmly.App");
+        if(app==null)return null;
+        string appHost=Direct(app,"Host","Microsoft.Extensions.Hosting.IHost");
+        if(appHost.Length==0)appHost=Unique(app,"Microsoft.Extensions.Hosting.IHost");
+        if(appHost.Length==0)return null;
+        return new(Guid.Empty,appHost,servicePlayer,nativePlayer,nativeType,handle.Name,position,duration,state,disposed);
     }
-    internal sealed record PlayerProfile(Guid Mvid,string ServicePlayer,string NativePlayer,string NativeType,string NativeHandle,string Position,string Duration,string State,string Disposed);
-    internal static PlayerProfile SelectProfile(string assemblyHash,string nativeHash)
+    private static string Direct(LayoutType type,string property,string expected)
     {
-        if(string.Equals(assemblyHash,"4075FAF0C522C88D0D22E975583C3C00DE9EBDCABF4428141C085C2903BDA2BA",StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(nativeHash,"6AA0111F8DEC16D88CC61659D3ED2996C0C3702C0557EFC05EA008739767D66A",StringComparison.OrdinalIgnoreCase))
-            return new(new Guid("6ac6abaa-0316-4746-a5c1-5094e919785f"),"SU","Bol","a.aI","TN","BoU","Bou","Bot","BoW");
-        if(string.Equals(assemblyHash,"CA1433AA53490A61646BD99F14F14B15E4C5E59974C3C6144D4DBE4880923AD5",StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(nativeHash,"1AEEBEF244A2232751C7016FE114F80487B3B81808792042B6217E88EF63A3E8",StringComparison.OrdinalIgnoreCase))
-            return new(new Guid("cabf34af-bc64-4a77-b0fe-afe6a2e98ec0"),"si","BRH","a.ai","tI","BRQ","BRq","BRp","BRS");
-        return null;
+        var item=type.Properties.FirstOrDefault(candidate=>candidate.Name==property);
+        return item==null || item.DirectField.Length==0 || item.ReturnType!=expected ? "" : item.DirectField;
     }
+    private static string Unique(LayoutType type,string fieldType)
+    {
+        var matches=type.Fields.Where(item=>!item.IsStatic && item.Type==fieldType).ToArray();
+        return matches.Length==1 ? matches[0].Name : "";
+    }
+    internal static PlayerProfile ResolveProfile(string assemblyPath,out Guid mvid)
+    {
+        using var stream=File.OpenRead(assemblyPath);
+        using var pe=new PEReader(stream);
+        var metadata=pe.GetMetadataReader();
+        mvid=metadata.GetGuid(metadata.GetModuleDefinition().Mvid);
+        return ResolveProfile(new MetadataLayoutSource(metadata,pe));
+    }
+
     private const string DacHash="6F7A3520FB5A30D1C747E7D232B219C1C97A2270429DA7AA1F572AC2C60B28BE";
     private static ulong Offset(ClrObject value,string field)
     {
@@ -127,10 +180,13 @@ internal sealed class NativePlayerRateSource : IDisposable
         using var process=Process.GetProcessById(pid);
         long processCreated=process.StartTime.ToUniversalTime().ToFileTimeUtc();
         string directory=Path.GetDirectoryName(process.MainModule.FileName);
-        // Field names belong to independently inspected artifacts. Never
-        // execute an unverified target DAC or guess layouts of another build.
+        // Field names belong to the installed artifact, never to a guessed
+        // version. The live module MVID must match the file whose metadata
+        // supplied this layout, so a swapped install falls back to SMTC.
         if(!process.ProcessName.Equals("BaoMiHua",StringComparison.OrdinalIgnoreCase)){unsupported=true;return null;}
-        var profile=SelectProfile(ArtifactHash(Path.Combine(directory,"BaoMiHua.dll")),ArtifactHash(Path.Combine(directory,"playerkit.dll")));
+        string assemblyPath=Path.Combine(directory,"BaoMiHua.dll");
+        if(!File.Exists(assemblyPath)){unsupported=true;return null;}
+        var profile=ResolveProfile(assemblyPath,out Guid fileMvid);
         if(profile==null){unsupported=true;return null;}
         // Use the application's pinned diagnostic image, never load or lock a
         // DLL from the player's installation. The app installer owns this file.
@@ -142,12 +198,13 @@ internal sealed class NativePlayerRateSource : IDisposable
         {
             var runtime=target.ClrVersions.Single().CreateRuntime(dacPath);
             var module=runtime.EnumerateModules().Single(item=>string.Equals(Path.GetFileName(item.Name),"BaoMiHua.dll",StringComparison.OrdinalIgnoreCase));
+            if(!Path.GetFullPath(module.Name).Equals(Path.GetFullPath(assemblyPath),StringComparison.OrdinalIgnoreCase)){unsupported=true;return null;}
             if(module.MetadataLength is <1 or >16*1024*1024)return null;
             var metadata=new byte[(int)module.MetadataLength];
             if(target.DataReader.Read(module.MetadataAddress,metadata)!=metadata.Length)return null;
             using var providerMetadata=MetadataReaderProvider.FromMetadataImage(ImmutableArray.CreateRange(metadata));
             var reader=providerMetadata.GetMetadataReader();
-            if(reader.GetGuid(reader.GetModuleDefinition().Mvid)!=profile.Mvid){unsupported=true;return null;}
+            if(reader.GetGuid(reader.GetModuleDefinition().Mvid)!=fileMvid){unsupported=true;return null;}
             var nativeModule=target.EnumerateModules().Single(item=>string.Equals(Path.GetFileName(item.FileName),"playerkit.dll",StringComparison.OrdinalIgnoreCase));
             if(!Path.GetFullPath(nativeModule.FileName).Equals(Path.GetFullPath(Path.Combine(directory,"playerkit.dll")),StringComparison.OrdinalIgnoreCase))return null;
             ulong nativeMinimum=nativeModule.ImageBase,nativeMaximum=checked(nativeMinimum+(ulong)nativeModule.ImageSize);
@@ -155,7 +212,7 @@ internal sealed class NativePlayerRateSource : IDisposable
             if(appType==null)return null;
             var appHandle=runtime.EnumerateHandles().FirstOrDefault(handle=>handle.HandleKind==ClrHandleKind.RefCounted && handle.Object.Type?.MethodTable==appType.MethodTable);
             if(appHandle==null)return null;
-            var app=appHandle.Object;var host=app.ReadObjectField("cR");
+            var app=appHandle.Object;var host=app.ReadObjectField(profile.AppHost);
             var provider=host.ReadObjectField("<Services>k__BackingField");var scope=provider.ReadObjectField("<Root>k__BackingField");
             var list=scope.ReadObjectField("_disposables");var itemsObject=list.ReadObjectField("_items");var items=itemsObject.AsArray();
             int count=list.ReadField<int>("_size");
@@ -168,24 +225,132 @@ internal sealed class NativePlayerRateSource : IDisposable
                 var service=runtime.Heap.GetObject(references[i]);
                 if(service.Type?.Name!="Filmly.Services.MediaPlayerKitService")continue;
                 var player=service.ReadObjectField(profile.ServicePlayer);
-                if(player.IsNull || player.Type?.Name!="Filmly.Playback.MediaPlayerKitPlayer" || player.ReadField<bool>(profile.Disposed))continue;
+                if(player.IsNull || player.Type?.Name!="Filmly.Playback.MediaPlayerKitPlayer")continue;
+                if(profile.Disposed.Length>0 && player.ReadField<bool>(profile.Disposed))continue;
                 var native=player.ReadObjectField(profile.NativePlayer);if(native.IsNull || native.Type?.Name!=profile.NativeType)continue;
                 if(chosen>=0)return null;
                 chosen=i;selectedService=service;selectedPlayer=player;selectedNative=native;
             }
             if(chosen<0)return null;
-            ulong[] offsets={Offset(app,"cR"),Offset(host,"<Services>k__BackingField"),Offset(provider,"<Root>k__BackingField"),
+            ulong[] offsets={Offset(app,profile.AppHost),Offset(host,"<Services>k__BackingField"),Offset(provider,"<Root>k__BackingField"),
                 Offset(scope,"_disposables"),Offset(list,"_items"),items.Type.GetArrayElementAddress(items.Address,chosen)-items.Address,
                 Offset(selectedService,profile.ServicePlayer),Offset(selectedPlayer,profile.NativePlayer),Offset(selectedNative,profile.NativeHandle)};
             ulong[] types={app.Type.MethodTable,host.Type.MethodTable,provider.Type.MethodTable,scope.Type.MethodTable,list.Type.MethodTable,
                 itemsObject.Type.MethodTable,selectedService.Type.MethodTable,selectedPlayer.Type.MethodTable,selectedNative.Type.MethodTable};
-            var result=new PlayerRateBinding(new ProcessMemory(pid,processCreated),appHandle.Address,offsets,types,7,Offset(selectedPlayer,profile.Disposed),nativeMinimum,nativeMaximum,
+            var result=new PlayerRateBinding(new ProcessMemory(pid,processCreated),appHandle.Address,offsets,types,7,
+                profile.Disposed.Length>0 ? Offset(selectedPlayer,profile.Disposed) : 0,nativeMinimum,nativeMaximum,
                 Offset(selectedPlayer,profile.Position),Offset(selectedPlayer,profile.Duration),Offset(selectedPlayer,profile.State));
-            if(!result.TryRead(out _)){result.Dispose();return null;}
+            if(!result.ValidateGraph()){result.Dispose();return null;}
             return result;
         }
         finally{target?.Dispose();}
     }
+
+    private sealed class MetadataLayoutSource : IPlaybackLayoutSource
+    {
+        private readonly MetadataReader metadata;
+        private readonly PEReader image;
+        private readonly Dictionary<string,LayoutType> cache=new();
+        private readonly HashSet<string> missing=new();
+        internal MetadataLayoutSource(MetadataReader metadata,PEReader image){this.metadata=metadata;this.image=image;}
+        public LayoutType Type(string name)
+        {
+            lock(cache)
+            {
+                if(cache.TryGetValue(name,out var cached))return cached;
+                if(missing.Contains(name))return null;
+            }
+            TypeDefinitionHandle handle=default;
+            foreach(var candidate in metadata.TypeDefinitions)
+            {
+                var type=metadata.GetTypeDefinition(candidate);
+                if(FullName(type)==name){handle=candidate;break;}
+            }
+            if(handle.IsNil){lock(cache)missing.Add(name);return null;}
+            var definition=metadata.GetTypeDefinition(handle);
+            var names=new SignatureNames();
+            var fields=new List<LayoutField>();
+            foreach(var fieldHandle in definition.GetFields())
+            {
+                var field=metadata.GetFieldDefinition(fieldHandle);
+                fields.Add(new(metadata.GetString(field.Name),field.DecodeSignature<string,object>(names,null),(field.Attributes & FieldAttributes.Static)!=0));
+            }
+            var properties=new List<LayoutProperty>();
+            foreach(var propertyHandle in definition.GetProperties())
+            {
+                var property=metadata.GetPropertyDefinition(propertyHandle);
+                properties.Add(new(metadata.GetString(property.Name),property.DecodeSignature<string,object>(names,null).ReturnType,DirectField(property)));
+            }
+            var result=new LayoutType(name,fields,properties);
+            lock(cache)cache[name]=result;
+            return result;
+        }
+        private string DirectField(PropertyDefinition property)
+        {
+            var accessors=property.GetAccessors();
+            if(accessors.Getter.IsNil)return "";
+            var getter=metadata.GetMethodDefinition(accessors.Getter);
+            if(getter.RelativeVirtualAddress==0)return "";
+            var il=image.GetMethodBody(getter.RelativeVirtualAddress).GetILBytes();
+            // "directly read field" properties compile to ldarg.0; ldfld; ret.
+            if(il.Length!=7 || il[0]!=0x02 || il[1]!=0x7B || il[6]!=0x2A)return "";
+            int token=BitConverter.ToInt32(il,2);
+            if((token & unchecked((int)0xFF000000))!=0x04000000)return "";
+            var field=metadata.GetFieldDefinition(MetadataTokens.FieldDefinitionHandle(token & 0x00FFFFFF));
+            return metadata.GetString(field.Name);
+        }
+        private string FullName(TypeDefinition type)
+        {
+            string space=metadata.GetString(type.Namespace),name=metadata.GetString(type.Name);
+            return space.Length==0 ? name : space+"."+name;
+        }
+    }
+    private sealed class SignatureNames : ISignatureTypeProvider<string,object>
+    {
+        public string GetArrayType(string element,ArrayShape shape)=>element+"[]";
+        public string GetByReferenceType(string element)=>element+"&";
+        public string GetFunctionPointerType(MethodSignature<string> signature)=>"fnptr";
+        public string GetGenericInstantiation(string genericType,ImmutableArray<string> arguments)=>genericType+"<"+string.Join(",",arguments)+">";
+        public string GetGenericMethodParameter(object context,int index)=>"!!"+index;
+        public string GetGenericTypeParameter(object context,int index)=>"!"+index;
+        public string GetModifiedType(string modifier,string unmodified,bool required)=>unmodified;
+        public string GetPinnedType(string element)=>element;
+        public string GetPointerType(string element)=>element+"*";
+        public string GetPrimitiveType(PrimitiveTypeCode type)=>type switch
+        {
+            PrimitiveTypeCode.Boolean=>"System.Boolean",
+            PrimitiveTypeCode.Char=>"System.Char",
+            PrimitiveTypeCode.SByte=>"System.SByte",
+            PrimitiveTypeCode.Byte=>"System.Byte",
+            PrimitiveTypeCode.Int16=>"System.Int16",
+            PrimitiveTypeCode.UInt16=>"System.UInt16",
+            PrimitiveTypeCode.Int32=>"System.Int32",
+            PrimitiveTypeCode.UInt32=>"System.UInt32",
+            PrimitiveTypeCode.Int64=>"System.Int64",
+            PrimitiveTypeCode.UInt64=>"System.UInt64",
+            PrimitiveTypeCode.Single=>"System.Single",
+            PrimitiveTypeCode.Double=>"System.Double",
+            PrimitiveTypeCode.String=>"System.String",
+            PrimitiveTypeCode.IntPtr=>"System.IntPtr",
+            PrimitiveTypeCode.UIntPtr=>"System.UIntPtr",
+            PrimitiveTypeCode.Object=>"System.Object",
+            PrimitiveTypeCode.Void=>"System.Void",
+            _=>type.ToString()
+        };
+        public string GetSZArrayType(string element)=>element+"[]";
+        public string GetTypeFromDefinition(MetadataReader reader,TypeDefinitionHandle handle,byte rawTypeKind)=>
+            GetTypeFromName(reader.GetTypeDefinition(handle).Namespace,reader.GetTypeDefinition(handle).Name,reader);
+        public string GetTypeFromReference(MetadataReader reader,TypeReferenceHandle handle,byte rawTypeKind)=>
+            GetTypeFromName(reader.GetTypeReference(handle).Namespace,reader.GetTypeReference(handle).Name,reader);
+        public string GetTypeFromSpecification(MetadataReader reader,object context,TypeSpecificationHandle handle,byte rawTypeKind)=>
+            reader.GetTypeSpecification(handle).DecodeSignature(this,context);
+        private static string GetTypeFromName(StringHandle spaceHandle,StringHandle nameHandle,MetadataReader reader)
+        {
+            string space=reader.GetString(spaceHandle),name=reader.GetString(nameHandle);
+            return space.Length==0 ? name : space+"."+name;
+        }
+    }
+
     private sealed class ProcessMemory : IPlayerRateMemory
     {
         [DllImport("kernel32.dll",SetLastError=true)] private static extern SafeProcessHandle OpenProcess(uint access,bool inherit,int pid);

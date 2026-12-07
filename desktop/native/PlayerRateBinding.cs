@@ -49,27 +49,37 @@ internal sealed class PlayerRateBinding : IDisposable
             if(i==playerIndex)
             {
                 player=current;
-                if(!memory.Read(current+disposedOffset,flag) || flag[0]!=0)return false;
+                if(disposedOffset>0 && (!memory.Read(current+disposedOffset,flag) || flag[0]!=0))return false;
             }
             if(!ReadPointer(current+offsets[i],out current))return false;
         }
         handle=current;
         return ReadPointer(handle,out ulong inner) && ReadPointer(inner+0x90,out engine);
     }
+    private bool ReadRate(out double rate)
+    {
+        rate=0;
+        if(disposed || !Graph(out ulong handle,out ulong engine,out _) ||
+            !ReadPointer(engine,out ulong table) || !ReadPointer(table+0x50,out ulong getter))return false;
+        if(getter<getterMinimum || getter>=getterMaximum || getterMaximum-getter<11)return false;
+        Span<byte> code=stackalloc byte[11];Span<byte> value=stackalloc byte[4];
+        if(!memory.Read(getter,code) || !code.SequenceEqual(Getter) || !memory.Read(engine+0x320,value))return false;
+        double observed=BitConverter.ToSingle(value);
+        if(!double.IsFinite(observed) || observed<=0 || observed>16 ||
+            !Graph(out ulong nextHandle,out ulong nextEngine,out _) || handle!=nextHandle || engine!=nextEngine)return false;
+        rate=observed;return true;
+    }
     internal bool TryRead(out double rate)
     {
         lock(gate)
         {
-            rate=0;if(disposed || !Graph(out ulong handle,out ulong engine,out _) ||
-                !ReadPointer(engine,out ulong table) || !ReadPointer(table+0x50,out ulong getter))return false;
-            if(getter<getterMinimum || getter>=getterMaximum || getterMaximum-getter<11)return false;
-            Span<byte> code=stackalloc byte[11];Span<byte> value=stackalloc byte[4];
-            if(!memory.Read(getter,code) || !code.SequenceEqual(Getter) || !memory.Read(engine+0x320,value))return false;
-            double observed=BitConverter.ToSingle(value);
-            if(!double.IsFinite(observed) || observed<=0 || observed>16 ||
-                !Graph(out ulong nextHandle,out ulong nextEngine,out _) || handle!=nextHandle || engine!=nextEngine)return false;
-            rate=observed;return true;
+            rate=0;
+            return !disposed && ReadRate(out rate);
         }
+    }
+    internal bool ValidateGraph()
+    {
+        lock(gate)return !disposed && Graph(out _,out _,out _);
     }
     internal bool TryReadPlayback(out PlayerPlaybackReading sample)
     {
@@ -80,10 +90,11 @@ internal sealed class PlayerRateBinding : IDisposable
                 !Graph(out ulong handle,out ulong engine,out ulong player))return false;
             Span<byte> position=stackalloc byte[8],duration=stackalloc byte[8],state=stackalloc byte[4],after=stackalloc byte[4];
             if(!memory.Read(player+stateOffset,state) || !memory.Read(player+positionOffset,position) ||
-                !memory.Read(player+durationOffset,duration) || !TryRead(out double rate) ||
+                !memory.Read(player+durationOffset,duration) ||
                 !Graph(out ulong nextHandle,out ulong nextEngine,out ulong nextPlayer) ||
                 handle!=nextHandle || engine!=nextEngine || player!=nextPlayer ||
                 !memory.Read(player+stateOffset,after) || !state.SequenceEqual(after))return false;
+            double? rate=ReadRate(out double observedRate) ? observedRate : null;
             long ticks=BitConverter.ToInt64(position),total=BitConverter.ToInt64(duration);
             int status=BitConverter.ToInt32(state);
             if(ticks<0 || total<=0 || ticks>total || status is <0 or >4)return false;

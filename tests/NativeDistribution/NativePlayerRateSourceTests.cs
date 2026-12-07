@@ -10,16 +10,7 @@ internal static class NativePlayerRateSourceTests
     {
         int checks=0;
         void Check(bool value,string message){checks++;if(!value)throw new Exception(message);}
-        const string assembly122="4075FAF0C522C88D0D22E975583C3C00DE9EBDCABF4428141C085C2903BDA2BA";
-        const string native122="6AA0111F8DEC16D88CC61659D3ED2996C0C3702C0557EFC05EA008739767D66A";
-        const string assembly124="CA1433AA53490A61646BD99F14F14B15E4C5E59974C3C6144D4DBE4880923AD5";
-        const string native124="1AEEBEF244A2232751C7016FE114F80487B3B81808792042B6217E88EF63A3E8";
-        Check(NativePlayerRateSource.SelectProfile(assembly122,native122) is {ServicePlayer:"SU",NativePlayer:"Bol",NativeType:"a.aI",NativeHandle:"TN",Position:"BoU",Duration:"Bou",State:"Bot",Disposed:"BoW"},"The verified 1.2.2 profile must retain its own field identities.");
-        var profile124=NativePlayerRateSource.SelectProfile(assembly124.ToLowerInvariant(),native124.ToLowerInvariant());
-        Check(profile124 is {ServicePlayer:"si",NativePlayer:"BRH",NativeType:"a.ai",NativeHandle:"tI",Position:"BRQ",Duration:"BRq",State:"BRp",Disposed:"BRS"},"The independently inspected 1.2.4 profile must use its new field identities.");
-        Check(profile124.Mvid==new Guid("cabf34af-bc64-4a77-b0fe-afe6a2e98ec0"),"The new profile must retain its exact live module identity.");
-        Check(NativePlayerRateSource.SelectProfile(assembly122,native124)==null && NativePlayerRateSource.SelectProfile(assembly124,native122)==null,"Mixed managed/native builds must never select a profile.");
-        Check(NativePlayerRateSource.SelectProfile("unknown",native124)==null && NativePlayerRateSource.SelectProfile(assembly124,"")==null,"Unknown or missing artifact identities must not guess a layout.");
+        PlaybackLayoutTests.Run();
         var fixture=new PlayerRateBindingTests.Fixture();int calls=0;
         using(var source=new NativePlayerRateSource(_=>{Interlocked.Increment(ref calls);return(fixture.Binding,false);},500))
         {
@@ -29,6 +20,16 @@ internal static class NativePlayerRateSourceTests
             Check(source.ReadProcessPlayback(77) is {PositionMs:12345,DurationMs:60000,Playing:true,Rate:1.75},"The same verified binding must supply playback proof without UIA.");
             Check(source.ReadProcess(0)==null && fixture.Memory.DisposeCount==1,"A missing player must release its owned process reader.");
             Check(source.ReadProcessPlayback(0)==null,"A lost player must not retain native playback proof.");
+        }
+        var rateBroken=new PlayerRateBindingTests.Fixture();
+        rateBroken.Memory.Write(PlayerRateBindingTests.Fixture.Engine+0x320,BitConverter.GetBytes(float.NaN));
+        using(var source=new NativePlayerRateSource(_=>(rateBroken.Binding,false),500))
+        {
+            Check(SpinWait.SpinUntil(()=>source.ReadProcessPlayback(78)!=null,1500),"Playback must publish even when the native rate is unavailable.");
+            Check(source.ReadProcessPlayback(78) is {PositionMs:12345,DurationMs:60000,Playing:true,Rate:null},"An unverified native rate must remain unknown while position/state stay live.");
+            Check(source.ReadProcess(78)==null,"A missing rate must not fabricate speed.");
+            rateBroken.SetEngine(PlayerRateBindingTests.Fixture.Handle,1.75f);
+            Check(source.ReadProcess(78)==1.75,"The retained binding must recover rate without rediscovery.");
         }
         using var release=new ManualResetEventSlim();using var entered=new ManualResetEventSlim();
         var late=new PlayerRateBindingTests.Fixture();

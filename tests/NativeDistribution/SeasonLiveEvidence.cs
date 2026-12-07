@@ -10,6 +10,36 @@ namespace Popcorn;
 
 internal static class SeasonLiveEvidence
 {
+    internal static void TraceNative(int seconds)
+    {
+        Exception failure=null;
+        var worker=new Thread(()=>{
+            try
+            {
+                NativeRuntime.LoadMediaProjection(AppContext.BaseDirectory);
+                using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(Math.Clamp(seconds,1,300)));
+                using var rates=new NativePlayerRateSource();
+                using var sampler=new PlayerSampler(stop.Token,readPlayback:rates.ReadPlayback);
+                var clock=new SyncClock();string media="";
+                while(!stop.IsCancellationRequested)
+                {
+                    var sample=sampler.Poll();double now=Monotonic.Now;
+                    string key=sample.Title.Length>0 ? sample.Title+"#"+sample.EpisodeNumber : media;
+                    if(media!=key){media=key;clock.BeginMediaEpoch(now);}
+                    bool identified=sample.Window!=null && sample.Title.Length>0;
+                    clock.Observe(identified ? sample.PositionMs : null,identified ? sample.Playing : null,sample.StampMs,now,key,sample.PositionResolutionMs,sample.PlaybackRate,sample.PlaybackBlocked);
+                    Console.WriteLine(JsonSerializer.Serialize(new{now,title=sample.Title,sample.EpisodeNumber,sample.PositionMs,sample.Playing,sample.Source,
+                        sample.PlaybackRate,sample.PositionResolutionMs,age=now-sample.StampMs,clock.SeekRevision,clock.Mode,clockRunning=clock.Running,clockRate=clock.Rate,clockPosition=clock.At(now)}));
+                    Console.Out.Flush();sampler.WaitForNext(100);
+                }
+            }
+            catch(OperationCanceledException){}
+            catch(Exception error){failure=error;}
+        }){IsBackground=true};
+        worker.SetApartmentState(ApartmentState.MTA);worker.Start();
+        if(!worker.Join((Math.Clamp(seconds,1,300)+10)*1000))throw new TimeoutException("Native live trace exceeded its deadline.");
+        if(failure!=null)throw failure;
+    }
     internal static void Trace(int seconds,bool smtcOnly=false)
     {
         Exception failure=null;int accepted=0,scene=0;

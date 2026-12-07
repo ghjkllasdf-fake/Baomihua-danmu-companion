@@ -239,6 +239,8 @@ public sealed class DesktopWindow : Form
     {
         sample=probe.Latest; double now=Monotonic.Now;
         string media=sample.Title.Length>0 ? sample.Title+"#"+sample.EpisodeNumber : lastMedia;
+        if(sample.Title.Length>0 && sample.DurationMs is double duration && duration>0)
+            media+="@"+Math.Round(duration/1000);
         if(sample.Title.Length>0 && sample.EpisodeNumber>0 && sample.Window!=null)
             media+="\n"+sample.Window.Title;
         if (sample.Title.Length>0 && lastMedia!=media)

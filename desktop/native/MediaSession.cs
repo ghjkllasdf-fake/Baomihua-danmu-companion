@@ -80,11 +80,18 @@ internal sealed class MediaTimelineProjection
     }
 }
 
-internal sealed class MediaSessionReader(CancellationToken stop,PlaybackEventSignal changes=null)
+internal sealed class MediaSessionReader : IDisposable
 {
-    private dynamic manager,session;
+    private readonly CancellationToken stop;
+    private readonly PlaybackEventSignal changes;
+    private readonly Func<object> createManager;
+    private readonly int initTimeoutMs,initRetryMs;
+    private readonly object managerGate=new();
+    private object manager;
+    private dynamic session;
     private string title="", requestedTitle="";
-    private double retryAt, metadataAt;
+    private double retryAt, metadataAt, managerRetryAt;
+    private bool initializing,disposed;
     private readonly MediaTimelineProjection projection=new();
     public string PreferredTitle=>title;
     private static readonly Assembly sdk=AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetName().Name=="Microsoft.Windows.SDK.NET");
@@ -92,22 +99,59 @@ internal sealed class MediaSessionReader(CancellationToken stop,PlaybackEventSig
         m.Name=="AsTask" && m.IsGenericMethodDefinition && m.GetGenericArguments().Length==1 && m.GetParameters().Length==2 &&
         m.GetParameters()[0].ParameterType.Name=="IAsyncOperation`1" && m.GetParameters()[1].ParameterType==typeof(CancellationToken));
 
+    internal MediaSessionReader(CancellationToken stop,PlaybackEventSignal changes=null)
+        :this(stop,changes,null,2000,30000) { }
+    internal MediaSessionReader(CancellationToken stop,PlaybackEventSignal changes,Func<object> createManager,int initTimeoutMs=2000,int initRetryMs=30000)
+    {
+        this.stop=stop;this.changes=changes;this.createManager=createManager;
+        if(initTimeoutMs<1)throw new ArgumentOutOfRangeException(nameof(initTimeoutMs));
+        if(initRetryMs<1)throw new ArgumentOutOfRangeException(nameof(initRetryMs));
+        this.initTimeoutMs=initTimeoutMs;this.initRetryMs=initRetryMs;
+    }
     private object Await(Func<object> create,string resultType,int timeoutMs)
     {
         // Microsoft's PS6+ projection approach: bridge WinRT to Task at runtime, without targeting an older CLR.
-        var task=ProbeOperation.Complete(()=>(Task)asTask.MakeGenericMethod(sdk.GetType("Windows.Media.Control."+resultType)).Invoke(null,new[] {create(),(object)stop}),timeoutMs,stop);
+        object operation=create();
+        var task=ProbeOperation.Complete(()=>(Task)asTask.MakeGenericMethod(sdk.GetType("Windows.Media.Control."+resultType)).Invoke(null,new[] {operation,(object)stop}),timeoutMs,stop);
         return task.GetType().GetProperty("Result").GetValue(task);
     }
+    private object Manager()
+    {
+        lock(managerGate)
+        {
+            if(disposed)return null;
+            if(manager!=null)return manager;
+            double now=Monotonic.Now;
+            if(initializing || now<managerRetryAt)return null;
+            initializing=true;
+        }
+        // SMTC initialization is independent from native sampling. A stuck
+        // RequestAsync must never throw out of the worker or block each poll.
+        _=Task.Run(()=>{
+            object created=null;
+            try{created=Await(createManager ?? DefaultManager,"GlobalSystemMediaTransportControlsSessionManager",initTimeoutMs);}
+            catch(Exception error) when(error is not OutOfMemoryException){}
+            lock(managerGate)
+            {
+                if(!disposed)manager=created;
+                initializing=false;
+                managerRetryAt=created==null ? Monotonic.Now+initRetryMs : 0;
+            }
+        });
+        return null;
+    }
+    private object DefaultManager()=>sdk.GetType("Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager").GetMethod("RequestAsync").Invoke(null,null);
 
     public MediaSample Read(string windowTitle,uint owner=0)
     {
         double now=Monotonic.Now;
-        if (now<retryAt) return null;
+        if (disposed || now<retryAt) return null;
+        object active=Manager();
+        if(active==null)return null;
         try
         {
             // Consume the modern CsWinRT projection on the probe's MTA worker, never the UI thread.
-            manager??=Await(()=>sdk.GetType("Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager").GetMethod("RequestAsync").Invoke(null,null),"GlobalSystemMediaTransportControlsSessionManager",2000);
-            var candidates=((IEnumerable)manager.GetSessions()).Cast<dynamic>().Where(s=>(string)s.SourceAppUserModelId=="BaoMiHua.exe").Take(2).ToArray();
+            var candidates=((IEnumerable)((dynamic)active).GetSessions()).Cast<dynamic>().Where(s=>(string)s.SourceAppUserModelId=="BaoMiHua.exe").Take(2).ToArray();
             if (candidates.Length!=1) { changes?.Attach(null); return null; }
             if (session!=candidates[0] || requestedTitle!=windowTitle || now-metadataAt>2000)
             {
@@ -129,10 +173,18 @@ internal sealed class MediaSessionReader(CancellationToken stop,PlaybackEventSig
             if(rate.HasValue && (!double.IsFinite(rate.Value) || rate.Value<=0 || rate.Value>16))rate=null;
             return projection.Read(title,owner,position,timeline.EndTime.TotalMilliseconds,playing,timeline.LastUpdatedTime,DateTimeOffset.UtcNow,Monotonic.Now,rate);
         }
-        catch (Exception ex) when (ex is not (OutOfMemoryException or ProbeRestartException or TimeoutException))
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            changes?.Attach(null); manager=null; retryAt=now+2000;
+            // A timeout or broken SMTC manager is an optional signal failure,
+            // not a reason to restart the owned sampling worker.
+            changes?.Attach(null); session=null;
+            lock(managerGate){manager=null;managerRetryAt=Monotonic.Now+2000;}
+            retryAt=Monotonic.Now+2000;
             return null;
         }
+    }
+    public void Dispose()
+    {
+        lock(managerGate){if(disposed)return;disposed=true;manager=null;session=null;}
     }
 }

@@ -15,16 +15,16 @@ internal sealed class PlayerSampler : IDisposable
     private readonly Func<VideoWindow,double?> readRate;
     private readonly Func<VideoWindow,PlayerPlaybackReading> readPlayback;
     internal string SeasonEvidence=>seasons.LastReason;
-    public PlayerSampler(CancellationToken stop,PlayerControlCache<AutomationElement> controlCache=null,Func<VideoWindow,double?> readRate=null,Func<VideoWindow,PlayerPlaybackReading> readPlayback=null)
+    public PlayerSampler(CancellationToken stop,PlayerControlCache<AutomationElement> controlCache=null,Func<VideoWindow,double?> readRate=null,Func<VideoWindow,PlayerPlaybackReading> readPlayback=null,MediaSessionReader mediaReader=null)
     {
-        media=new(stop,changes);
+        media=mediaReader??new(stop,changes);
         seasons=new(stop);
         controls=controlCache??new(window=>UiaPlayerControls.Discover(window,stop),UiaPlayerControls.Read,()=>Monotonic.Now,stop);
         this.readRate=readRate;
         this.readPlayback=readPlayback;
     }
     public void WaitForNext(int delay)=>changes.Wait(delay);
-    public void Dispose()=>changes.Dispose();
+    public void Dispose(){media.Dispose();changes.Dispose();}
     private PlayerSample latest=new(null,"",0,null,null,0,"未检测到播放器","unavailable");
     public PlayerSample Poll()
     {
@@ -107,33 +107,45 @@ internal sealed class PlayerSampler : IDisposable
         string title=identity.Title is "网易爆米花" or "爆米花" ? "" : identity.Title;
         double stamp=Monotonic.Now;
         double? position=null,duration=null,rate=null;
-        bool? playing=null;bool blocked=false;
+        bool? playing=null;bool blocked=false,nativePresent=false;
         string source="unavailable";
+        // Native playback proof is independent of SMTC initialization. Read it
+        // first so a stuck Windows media session cannot withhold known state.
+        var native=readPlayback?.Invoke(window);
+        if(native!=null)
+        {
+            position=native.PositionMs;duration=native.DurationMs;rate=native.Rate;playing=native.Playing;
+            stamp=Monotonic.Now;source="player-memory";blocked=!playing.HasValue;nativePresent=true;
+        }
         // Keep the subtitle UIA provider out of production sampling, including
         // fallback on unknown builds. Only fresh matching SMTC is eligible.
         var session=media.Read(window.Title,window.ProcessId);
         if(session!=null && !string.IsNullOrWhiteSpace(window.Title) && string.Equals(window.Title.Trim(),session.Title?.Trim(),StringComparison.Ordinal))
         {
-            blocked=session.PlaybackBlocked;
-            if(session?.TimelineFresh==true && double.IsFinite(session.DurationMs) && session.DurationMs>0 &&
-                double.IsFinite(session.PositionMs))
+            if(!nativePresent)
             {
-                position=session.PositionMs;duration=session.DurationMs;rate=session.PlaybackRate;
-                playing=session.Playing;stamp=session.StampMs;source="smtc";
+                blocked=session.PlaybackBlocked;
+                if(session.TimelineFresh && double.IsFinite(session.DurationMs) && session.DurationMs>0 &&
+                    double.IsFinite(session.PositionMs))
+                {
+                    position=session.PositionMs;duration=session.DurationMs;rate=session.PlaybackRate;
+                    playing=session.Playing;stamp=session.StampMs;source="smtc";
+                }
             }
-        }
-        // The public channel remains calibrated even while an optional verified
-        // native reading supplies more precise state/rate on known builds.
-        var native=readPlayback(window);
-        if(native!=null)
-        {
-            position=native.PositionMs;duration=native.DurationMs;rate=native.Rate;
-            playing=native.Playing;stamp=Monotonic.Now;source="player-memory";blocked=!playing.HasValue;
+            else if(session.TimelineFresh)
+            {
+                // A reported SMTC rate is independent evidence for an optional
+                // native speed read; it may fill rate but never overrides
+                // verified native position or playback state. Stale SMTC data
+                // must not be written back after a paused or rebuilt session.
+                if(!rate.HasValue)rate=session.PlaybackRate;
+                if(!playing.HasValue)playing=session.Playing;
+            }
         }
         int season=title.Length>0 ? seasons.Read(window,identity,duration,allowAccessibility:false) : 0;
         if(season>0)title=(identity with{Title=title,Season=season}).QualifiedTitle;
         return new(window,title,identity.Episode,position,playing,stamp,
-            native!=null ? "只读播放器状态 · 窗口客户区" : "Windows 媒体会话 · 窗口客户区",
+            nativePresent ? "只读播放器状态 · 窗口客户区" : "Windows 媒体会话 · 窗口客户区",
             source,200,duration,rate,blocked);
     }
     public static double? ParseTime(string text)

@@ -109,6 +109,14 @@ internal static class PlayerRateBindingTests
         SetPlayback(200000000,600000000,3);bool replaced=false;
         playback.Memory.BeforeRead=address=>{if(address==playback.Nodes[7]+312 && !replaced){replaced=true;playback.ReplacePlayer();}};
         Check(!full.TryReadPlayback(out _),"A player replacement must reject a mixed position/state snapshot.");
+        var noRate=new Fixture();
+        noRate.Memory.Write(Fixture.Engine+0x320,BitConverter.GetBytes(float.NaN));
+        noRate.Memory.Write(noRate.Nodes[7]+312,BitConverter.GetBytes(200000000L));
+        noRate.Memory.Write(noRate.Nodes[7]+320,BitConverter.GetBytes(600000000L));
+        noRate.Memory.Write(noRate.Nodes[7]+272,BitConverter.GetBytes(3));
+        using var playbackOnly=new PlayerRateBinding(noRate.Memory,Fixture.Root,noRate.Offsets,noRate.Types,7,297,0x40000,0xa0000,312,320,272);
+        Check(playbackOnly.TryReadPlayback(out sample) && sample.Rate==null && sample.PositionMs==20000 && sample.Playing==true,
+            "A missing native rate must not suppress position and playback state.");
         Console.WriteLine($"PASS: {checks} read-only player-rate binding checks for GC relocation, replacement, consistency and rejection.");
     }
 }
