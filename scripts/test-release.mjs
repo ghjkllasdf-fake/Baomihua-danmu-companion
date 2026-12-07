@@ -80,15 +80,11 @@ try {
     assert.equal(await fileHash(apiInventoryPath), manifest.apiInventorySha256, 'The independently prepared API inventory must match the packaged provenance.');
     apiRecords = JSON.parse(await readFile(apiInventoryPath, 'utf8')).files;
     assert.ok(Array.isArray(apiRecords) && apiRecords.length > 0);
-    const notice = renderApiNotice(apiRecords, await readFile(join(root, 'backend', 'NOTICES.md'), 'utf8'), version, Boolean(installerPayload));
+    const notice = renderApiNotice(apiRecords, await readFile(join(root, 'backend', 'NOTICES.md'), 'utf8'), version);
     assert.deepEqual(await readFile(join(portable, 'api', 'THIRD-PARTY-NOTICES.md')), notice.bytes, 'Final API notice must match this Release and current corresponding-source template.');
     apiRecords = notice.files;
-    if (installerPayload) {
-      const archive = join(portable, 'licenses', 'CorrespondingSource', `DanmuCompanion-${version}-corresponding-source.zip`);
-      run(tools, ['verify', archive]);
-      checks.push('bundled-corresponding-source-verified');
-    }
-    checks.push('final-api-notice-matches-release-and-corresponding-source');
+    assert.equal(existsSync(join(portable, 'licenses', 'CorrespondingSource')), false, 'includeAPI must use the source download link, not an embedded source archive.');
+    checks.push('final-api-notice-matches-source-download-link');
   }
   const records = await inventory(portable, apiRecords);
   assert.equal(records.length, manifest.files.length);

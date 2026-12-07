@@ -27,7 +27,7 @@ export function validSettingsSnapshot(value: unknown): value is SettingsSnapshot
   const s = value as Record<string, unknown>;
   return typeof s.settingsRevision === 'number' && Number.isSafeInteger(s.settingsRevision) && s.settingsRevision >= 0 && validSettings(s.settings);
 }
-export const localSourceIds = ['douban', '360', 'tencent', 'youku', 'iqiyi', 'imgo', 'bilibili', 'migu', 'renren', 'hanjutv', 'sohu', 'leshi', 'xigua', 'maiduidui', 'aiyifan', 'hongguo', 'bahamut', 'animeko'] as const;
+export const localSourceIds = ['douban', '360', 'tencent', 'youku', 'iqiyi', 'imgo', 'bilibili', 'migu', 'renren', 'hanjutv', 'sohu', 'leshi', 'xigua', 'maiduidui', 'aiyifan', 'hongguo', 'bahamut', 'animeko', 'lanerc', '5dm'] as const;
 export const defaultLocalSources = ['douban', '360', 'renren', 'hanjutv'];
 export interface LocalApi {
   enabled: true; state: 'starting' | 'ready' | 'failed'; message: string;

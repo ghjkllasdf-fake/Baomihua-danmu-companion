@@ -40,8 +40,8 @@
 
 若提示播放器以管理员身份运行，请保存操作并退出播放器，以普通方式重新打开，再从托盘退出并重启伴侣。不要将程序设置为永久管理员运行。若字幕交互无响应，可先退出外部自动化或调试工具，再重启播放器；既有字幕验收在未运行这类工具时完成，不代表已确认唯一原因或所有工具都存在问题。
 
-应用和安装包尚未签名，Windows 可能提示未知发布者。请从项目发布页下载，必要时使用发布页上的 SHA-256 核对文件；校验值不能替代发布者签名。不要为运行程序关闭杀毒软件。Windows 10、所有播放器布局、多屏和长期播放环境并未全部验证。
+应用和安装包尚未签名，Windows 可能提示未知发布者。请从项目发布页下载，必要时使用发布附件中的 `SHA256SUMS.txt` 核对文件；校验值不能替代发布者签名。不要为运行程序关闭杀毒软件。Windows 10、所有播放器布局、多屏和长期播放环境并未全部验证。
 
 ## 第三方许可
 
-本版包含独立许可的上游 danmu_api、本机适配器和依赖。上游根 LICENSE 为 AGPL-3.0，包元数据另写 ISC；本项目按根许可证提供相应源码和修改补丁，不将它们重标为 MIT。详见包内 `THIRD-PARTY-NOTICES.md`、`licenses/` 和 `api/`；完整对应源码和构建／替换说明见安装目录中的 `licenses/CorrespondingSource/DanmuCompanion-0.2.6-corresponding-source.zip`。
+本版包含独立许可的上游 danmu_api、本机适配器和依赖。上游根 LICENSE 为 AGPL-3.0，包元数据另写 ISC；本项目按根许可证提供相应源码和修改补丁，不将它们重标为 MIT。详见包内 `THIRD-PARTY-NOTICES.md`、`licenses/` 和 `api/`。项目源码可从 [GitHub v0.2.6 源码归档](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.2.6.zip) 下载；上游提交、依赖源码与构建／替换说明见源码中的 `backend/CORRESPONDING-SOURCE.md`。

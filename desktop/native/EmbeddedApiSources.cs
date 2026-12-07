@@ -15,12 +15,12 @@ internal static class EmbeddedApiSources
         new("iqiyi","爱奇艺"),new("imgo","芒果TV"),new("bilibili","哔哩哔哩"),new("migu","咪咕"),
         new("renren","人人视频"),new("hanjutv","韩剧TV"),new("sohu","搜狐"),new("leshi","乐视"),
         new("xigua","西瓜视频"),new("maiduidui","埋堆堆"),new("aiyifan","爱壹帆"),new("hongguo","红果"),
-        new("bahamut","巴哈姆特"),new("animeko","Animeko")};
+        new("bahamut","巴哈姆特"),new("animeko","Animeko"),new("lanerc","Lanerc"),new("5dm","5dm")};
     internal static string[] Defaults=>new[]{"douban","360","renren","hanjutv"};
     internal static string[] Validate(string[] sources)
     {
-        if(sources==null || sources.Length is <1 or >18 || sources.Distinct(StringComparer.Ordinal).Count()!=sources.Length ||
-            sources.Any(id=>id==null || !Available.Any(item=>item.Id==id)))throw new ArgumentException("请选择 1 至 18 个不重复的受支持弹幕源。");
+        if(sources==null || sources.Length is <1 or >20 || sources.Distinct(StringComparer.Ordinal).Count()!=sources.Length ||
+            sources.Any(id=>id==null || !Available.Any(item=>item.Id==id)))throw new ArgumentException("请选择 1 至 20 个不重复的受支持弹幕源。");
         return (string[])sources.Clone();
     }
     internal static EmbeddedApiSelection Load(string file)

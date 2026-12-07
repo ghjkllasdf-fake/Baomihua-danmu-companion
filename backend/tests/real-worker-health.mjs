@@ -42,7 +42,7 @@ try {
       res.on('end', () => { if (res.statusCode === 200) resolve(JSON.parse(text)); else reject(Error(`health status ${res.statusCode}`)); });
     }); req.on('error', reject);
   });
-  assert.deepEqual(body, { success: true, owner: token, upstreamCommit: '4d325e096bbbf0c1ff261a9bfa638f7c58784f60' });
+  assert.deepEqual(body, { success: true, owner: token, upstreamCommit: '74bb105bdefd9a36693ee5e6776dbefdae59d5ed' });
   await new Promise(r => setTimeout(r, 1000));
   await assert.rejects(stat(marker), { code: 'ENOENT' });
   const missing = await new Promise((resolve, reject) => {

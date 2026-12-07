@@ -10,7 +10,7 @@ import test from 'node:test';
 const token = 'a'.repeat(64);
 const config = { protocol: 1, token, sources: ['douban', '360', 'renren', 'hanjutv'] };
 const root = resolve(import.meta.dirname, '..');
-const commit = '4d325e096bbbf0c1ff261a9bfa638f7c58784f60';
+const commit = '74bb105bdefd9a36693ee5e6776dbefdae59d5ed';
 
 async function fixture(t, override = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'includeapi-'));

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "4d325e096bbbf0c1ff261a9bfa638f7c58784f60",
+  "sourceCommit": "74bb105bdefd9a36693ee5e6776dbefdae59d5ed",
   "path": "danmu_api/utils/codec-util.js",
   "description": "Use Node zlib Brotli decoder in the Windows includeAPI build.",
   "originalSha256": "367f427a7e3e8c992edf92b2eadf9fad640c545c72e07db66f34111cd0e64463",
@@ -20,5 +20,5 @@
     }
   ],
   "license": "AGPL-3.0-only",
-  "modifiedDate": "2026-10-29"
+  "modifiedDate": "2026-12-07"
 }

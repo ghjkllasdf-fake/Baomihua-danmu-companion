@@ -7,8 +7,8 @@ import dgram from 'node:dgram';
 import { syncBuiltinESMExports } from 'node:module';
 import { timingSafeEqual } from 'node:crypto';
 
-const COMMIT = '4d325e096bbbf0c1ff261a9bfa638f7c58784f60';
-const SOURCES = new Set(['douban', '360', 'tencent', 'youku', 'iqiyi', 'imgo', 'bilibili', 'migu', 'renren', 'hanjutv', 'sohu', 'leshi', 'xigua', 'maiduidui', 'aiyifan', 'hongguo', 'bahamut', 'animeko']);
+const COMMIT = '74bb105bdefd9a36693ee5e6776dbefdae59d5ed';
+const SOURCES = new Set(['douban', '360', 'tencent', 'youku', 'iqiyi', 'imgo', 'bilibili', 'migu', 'renren', 'hanjutv', 'sohu', 'leshi', 'xigua', 'maiduidui', 'aiyifan', 'hongguo', 'bahamut', 'animeko', 'lanerc', '5dm']);
 const MAX_LINE = 4096;
 const MAX_URL = 4096;
 const MAX_RESPONSE = 64 * 1024 * 1024;
@@ -68,7 +68,7 @@ function validConfig(value) {
   return value && typeof value === 'object' && !Array.isArray(value) &&
     Object.keys(value).sort().join(',') === 'protocol,sources,token' && value.protocol === 1 &&
     typeof value.token === 'string' && /^[a-f0-9]{64}$/.test(value.token) &&
-    Array.isArray(value.sources) && value.sources.length >= 1 && value.sources.length <= 18 &&
+    Array.isArray(value.sources) && value.sources.length >= 1 && value.sources.length <= 20 &&
     value.sources.every(s => typeof s === 'string' && SOURCES.has(s)) && new Set(value.sources).size === value.sources.length;
 }
 function safeReply(res, status, value) {

@@ -5,7 +5,7 @@ import { defaultSettings } from '../src/model';
 async function desktop(page: Page, options: { failed?: boolean; invalid?: boolean; starting?: boolean; transitionDuringSave?: boolean; holdSave?: boolean } = {}) {
   await page.addInitScript(({ settings, options }) => {
     const callbacks: ((event: { data: unknown }) => void)[] = [];
-    const ids = ['douban', '360', 'tencent', 'youku', 'iqiyi', 'imgo', 'bilibili', 'migu', 'renren', 'hanjutv', 'sohu', 'leshi', 'xigua', 'maiduidui', 'aiyifan', 'hongguo', 'bahamut', 'animeko'];
+    const ids = ['douban', '360', 'tencent', 'youku', 'iqiyi', 'imgo', 'bilibili', 'migu', 'renren', 'hanjutv', 'sohu', 'leshi', 'xigua', 'maiduidui', 'aiyifan', 'hongguo', 'bahamut', 'animeko', 'lanerc', '5dm'];
     const defaults = ['douban', '360', 'renren', 'hanjutv'];
     let sources = defaults.slice(), state = options.failed ? 'failed' : options.starting ? 'starting' : 'ready', sequence = 0, writes: string[][] = [], helloCount = 0, failNext = false;
     let pendingSave: (() => void) | undefined;
@@ -100,7 +100,7 @@ test('embedded mode edits ordered sources only on apply, restores defaults, and 
   await expect(page.locator('body')).not.toContainText('127.0.0.1');
   await page.getByText('选择弹幕来源', { exact: false }).click();
   const list = page.locator('.local-source-list li');
-  await expect(list).toHaveCount(18);
+  await expect(list).toHaveCount(20);
   await expect(list.nth(0)).toContainText('douban');
   await page.getByRole('checkbox', { name: '启用 tencent' }).check();
   await page.getByRole('button', { name: '上移 tencent' }).click();
@@ -194,8 +194,8 @@ test('bulk source selection keeps the chosen priority, saves only on apply, and 
   const none = page.getByRole('button', { name: '全不选', exact: true });
   await expect(all).toBeVisible();
   await all.click();
-  await expect(page.locator('.local-source-list input:checked')).toHaveCount(18);
-  await expect(page.locator('.local-sources > summary')).toContainText('已选 18 个');
+  await expect(page.locator('.local-source-list input:checked')).toHaveCount(20);
+  await expect(page.locator('.local-sources > summary')).toContainText('已选 20 个');
   await expect(all).toBeDisabled();
   expect(await page.evaluate(() => (window as unknown as { localFixture: Fixture }).localFixture.writes())).toEqual([]);
   await page.getByRole('button', { name: '应用来源', exact: true }).click();
@@ -259,7 +259,7 @@ test('bulk source controls work by keyboard in every skin and keep large touch t
     const none = page.getByRole('button', { name: '全不选', exact: true });
     await expect(all).toBeVisible();
     await all.focus(); await all.press('Enter');
-    await expect(page.locator('.local-source-list input:checked')).toHaveCount(18);
+    await expect(page.locator('.local-source-list input:checked')).toHaveCount(20);
     await none.focus(); await none.press('Enter');
     await expect(page.locator('.local-source-list input:checked')).toHaveCount(0);
     await expect(page.getByText('请至少启用一个来源。', { exact: true })).toBeInViewport({ ratio: 1 });

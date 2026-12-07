@@ -15,7 +15,7 @@ internal sealed record EmbeddedApiView(bool Enabled,string State,string Message,
 
 internal sealed class EmbeddedApiService : IDisposable
 {
-    internal const string UpstreamCommit="4d325e096bbbf0c1ff261a9bfa638f7c58784f60";
+    internal const string UpstreamCommit="74bb105bdefd9a36693ee5e6776dbefdae59d5ed";
     private sealed class Child
     {
         internal Process Process;internal ProbeJob Job;internal string Token;

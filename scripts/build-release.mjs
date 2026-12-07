@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { fileHash, inventory, releaseNames, releaseVersions, assertReleaseGuide, releaseSourceStatus, candidateApiDirectory, walkFiles, assertPayloadBudget, validateApiProvenance, nativePublishEntry, renderApiNotice } from './release-lib.mjs';
 import { sourceState, requireSameSource } from './source-state.mjs';
-import { buildCorrespondingSource } from './build-corresponding-source.mjs';
 import { constants } from 'node:fs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -23,7 +22,6 @@ for (let i = 0; i < args.length; i++) {
 }
 const names = releaseNames(version, includeApi);
 const outputs = installerOnly ? [names.installer] : [names.installer, names.portable];
-if (installerOnly && includeApi && allowDirty) throw new Error('Bundled corresponding source requires clean release inputs.');
 const candidateApi = candidateApiDirectory(candidateApiInput, includeApi, allowDirty, Boolean(output));
 output ??= join(root, 'artifacts', 'releases', version, ...(includeApi ? ['includeAPI'] : []));
 const { fileVersion } = releaseVersions(await readFile(join(root, 'desktop', 'NativeCommon.props'), 'utf8'), version);
@@ -96,7 +94,7 @@ if (includeApi) {
   ({ sourceDirty, customDanAny } = releaseSourceStatus(Boolean(source.status), provenance.customDanAny, allowDirty));
   apiInventorySha256 = await fileHash(inventoryPath);
   await cp(join(apiSource, 'api'), join(payload, 'api'), { recursive: true });
-  const notice = renderApiNotice(apiInventory, await readFile(join(root, 'backend', 'NOTICES.md'), 'utf8'), version, installerOnly);
+  const notice = renderApiNotice(apiInventory, await readFile(join(root, 'backend', 'NOTICES.md'), 'utf8'), version);
   await writeFile(join(payload, 'api', 'THIRD-PARTY-NOTICES.md'), notice.bytes);
   apiInventory = notice.files;
 }
@@ -144,12 +142,6 @@ function releaseTools() {
   return join(root, 'scripts', 'NativeReleaseTools', 'bin', 'Release', 'net10.0', 'win-x64', 'NativeReleaseTools.exe');
 }
 const tools = releaseTools();
-if (installerOnly && includeApi) {
-  const source = await buildCorrespondingSource({ root, version, directory: join(work, 'source'), prepareTool: async () => tools });
-  const destination = join(payload, 'licenses', 'CorrespondingSource');
-  await mkdir(destination);
-  await copyFile(source.output, join(destination, `DanmuCompanion-${version}-corresponding-source.zip`));
-}
 const license = await readFile(join(root, 'LICENSE'), 'utf8');
 const runtimeLicense = await readFile(join(root, 'licenses', 'WebView2Runtime', 'LICENSE.txt'), 'utf8');
 await writeFile(join(payload, 'DISTRIBUTION-LICENSE.txt'), '\ufeff' + license + '\r\n\r\nMicrosoft WebView2 Runtime terms (shared Evergreen Runtime; only its bootstrapper is bundled; separate from application MIT license):\r\n\r\n' + runtimeLicense.replace(/^\ufeff/, '') +

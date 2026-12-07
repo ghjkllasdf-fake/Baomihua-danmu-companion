@@ -21,7 +21,7 @@ node scripts/build-release.mjs --version 0.2.6 --installer-only --include-api
 node scripts/test-release.mjs --version 0.2.6 --installer-payload ABS_PAYLOAD
 ```
 
-运行本地 .NET 时将 `DOTNET_CLI_HOME` 指向 `.deps/dotnet-home`。最终构建要求干净且已提交的源码；构建器强制 `npm ci --ignore-scripts`、.NET locked restore，并在构建后核对 HEAD、Git 状态和全部非忽略源文件字节。`--allow-dirty` 仅生成候选，不得用作最终交付。禁止覆盖同名产物。安装包和本地 `SHA256SUMS.txt` 位于 `artifacts/releases/0.2.6/`；普通版应用文件不得超过 210 MiB，includeAPI 使用独立的 400 MiB 预算，且白名单拒绝私有浏览器目录。
+运行本地 .NET 时将 `DOTNET_CLI_HOME` 指向 `.deps/dotnet-home`。最终构建要求干净且已提交的源码；构建器强制 `npm ci --ignore-scripts`、.NET locked restore，并在构建后核对 HEAD、Git 状态和全部非忽略源文件字节。`--allow-dirty` 仅生成候选，不得用作最终交付。禁止覆盖同名产物。安装包和本地 `SHA256SUMS.txt` 位于 `artifacts/releases/0.2.6/`；普通版应用文件不得超过 210 MiB，includeAPI 使用独立的 350 MiB 预算，且白名单拒绝私有浏览器目录。
 
 `test-release.mjs` 必须对最终字节运行：校验 ZIP、移动到中文／空格路径、在隔离数据目录和受限环境下完成真实握手、记录所有观测到的后代进程及系统稳定 Runtime 实际路径、确认退出；还实际执行自定义目录安装、拒绝已有安装直接换目录、原位重装、安装清单内同名替换文件覆盖、卸载及额外用户文件保留测试。若本机已有真实安装记录或同名开始菜单目录，它会拒绝运行，不会覆盖或卸载用户安装。测试报告保留在忽略的 `artifacts/shared-beta/final-validation/`，通过后仅清理本次测试目录。
 
@@ -160,7 +160,7 @@ tests\NativeDistribution\bin\Release\net10.0-windows\win-x64\NativeDistribution.
 
 普通安装器由当前用户运行，直接使用 Inno 的文件复制、同 AppId 原位升级和合并卸载日志。用户负责安装目录内同名私人或替换文件；程序不维护磁盘身份、归属台账、修复 journal 或安装后启动交接组件。安装器只保留基本路径检查、共享 WebView2 前置提示和指向本安装的开机快捷方式清理，不递归擦除安装目录或系统运行时。
 
-从 0.2.5.1 起，发布普通版和 includeAPI 的两个安装 EXE。includeAPI 安装目录的 `licenses/CorrespondingSource/` 随包提供对应源码 ZIP，单独限制在 128 MiB 以内。发布正文列出两个 EXE 的 SHA-256。manifest 只保留在 payload 中供版本和发布校验使用，不再单独发布。最终验收重点是安装／升级／卸载、实际弹幕播放与进程退出、公开源文件和包的隐私检查，最终字节仍须交 debugger 独立质量控制和发布检查。
+从 0.2.5.1 起，发布普通版和 includeAPI 的两个安装 EXE。0.2.6 重发时不再把对应源码 ZIP 塞进 includeAPI 安装包，安装包体积回到约 106 MB；源码通过 GitHub 标签归档链接提供，上游提交与依赖源码地址见 `backend/CORRESPONDING-SOURCE.md`。includeAPI payload 预算为 350 MiB。发布正文只列用户可感知的更新点，安装、升级、源码与 SHA-256 等细节写入 `CHANGELOG.md`。manifest 只保留在 payload 中供版本和发布校验使用，不再单独发布。最终验收重点是安装／升级／卸载、实际弹幕播放与进程退出、公开源文件和包的隐私检查，最终字节仍须交 debugger 独立质量控制和发布检查。
 
 ```text
 .deps\dotnet\dotnet.exe build tests/NativeDistribution/NativeDistribution.csproj -c Release --no-restore

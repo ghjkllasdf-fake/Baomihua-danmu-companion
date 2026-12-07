@@ -37,7 +37,7 @@
 
 程序需要 Windows 的 WebView2 运行环境。缺少时，安装程序会联网安装。不需要另装 .NET 或 Node。
 
-程序和安装包尚未签名，Windows 可能提示未知发布者。请从本项目发布页下载；需要时可用发布页上的 SHA-256 核对文件，无需关闭杀毒软件。
+程序和安装包尚未签名，Windows 可能提示未知发布者。请从本项目发布页下载；需要时可用发布附件中的 `SHA256SUMS.txt` 核对文件，无需关闭杀毒软件。
 
 ## 开始使用
 
@@ -97,6 +97,6 @@
 
 显示设置和普通版保存的服务地址保存在当前 Windows 用户的数据目录。搜索和弹幕请求会发送给你配置的服务，或内置服务版启用的弹幕来源；请使用可信服务。为识别季数，伴侣可能读取播放器已有的首页和最近观看缓存，但不会修改缓存或上传缓存及文件路径。
 
-项目原创客户端采用 [MIT 许可](LICENSE)。内置服务包含独立许可的上游程序及依赖，安装目录的 `licenses/CorrespondingSource/` 提供对应源码；详见 [第三方说明](docs/THIRD-PARTY-NOTICES.md) 和 [开发构建](docs/DEVELOPMENT.md)。
+项目原创客户端采用 [MIT 许可](LICENSE)。内置服务包含独立许可的上游程序及依赖；项目源码可从 [v0.2.6 源码归档](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.2.6.zip) 下载，上游提交、依赖源码与构建说明见 [对应源码说明](backend/CORRESPONDING-SOURCE.md)。详见 [第三方说明](docs/THIRD-PARTY-NOTICES.md) 和 [开发构建](docs/DEVELOPMENT.md)。
 
 本项目与网易爆米花、弹弹play及相关弹幕服务没有官方隶属关系。

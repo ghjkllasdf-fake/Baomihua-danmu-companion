@@ -30,17 +30,17 @@ install global build tools.
 Run from the checkout on Windows x64 with build-time Node/npm and tar available:
 
 ```text
-node backend/prepare-corresponding-source.mjs
 node scripts/prepare-includeapi.mjs
 node --test backend/tests/*.test.mjs
 node backend/tests/real-worker-health.mjs
 ```
 
-The first command prepares `.deps/includeapi/corresponding-source/` and verifies
-it against the tracked source inventory. It refuses to overwrite an existing
-source tree. A maintainer changing reviewed source inputs can explicitly use
-`--update-inventory`, review the generated inventory and commit it before the
-final build; this is not a way to bypass missing source or integrity failures.
+An optional offline full-source bundle can still be prepared with
+`node backend/prepare-corresponding-source.mjs` and inspected for license
+review, but it is not embedded in the installer or uploaded as a release asset.
+The public source download for each release is the GitHub tag archive; the
+exact upstream commit and dependency source URLs are recorded in
+`../backend/CORRESPONDING-SOURCE.md`.
 
 Runtime preparation uses locked npm production packages without lifecycle
 scripts or shell wrappers, applies exact hash-checked patches and emits
@@ -74,21 +74,17 @@ evidence directory for each test run. Keep BaoMiHua closed for offline
 artifact/lifecycle QA, then explicitly conduct actual movie acceptance on the
 same final payload. Each installer has a manifest-hashed payload. Ordinary
 builds retain a 210 MiB budget; includeAPI
-has a separate 400 MiB budget and exact API inventory. Runtime PowerShell,
+has a separate 350 MiB budget and exact API inventory. Runtime PowerShell,
 batch wrappers, private credentials and private WebView2 remain prohibited.
 The includeAPI 16,384-file ceiling does not apply to ordinary manifests.
 
-The includeAPI installer includes `licenses/CorrespondingSource/DanmuCompanion-VERSION-corresponding-source.zip`,
-relative to the installed application directory. That ZIP contains tracked project source,
-original/modified upstream trees, exact patches, full pinned source archives,
-npm input archives, notices and build controls. Nested source archives are
-allowed only under their locked `archives/` paths. They may retain upstream
-compiled test fixtures. The runtime payload includes the corresponding source
-as a single archive under `licenses/CorrespondingSource/`, capped at 128 MiB.
-Complete inventories, hash checks, source
-stability checks and no-overwrite guards bind the source archive to the same
-clean commit as the EXE packages. Byte matching does not replace review of
-source completeness or license obligations.
+The includeAPI installer no longer embeds a corresponding-source ZIP. Its
+`api/THIRD-PARTY-NOTICES.md` points to the GitHub tag archive for the same
+version, and the repository records the exact upstream commit, dependency
+source URLs, patches and build controls in `backend/CORRESPONDING-SOURCE.md`
+and `backend/dependency-sources.json`. No source archive is uploaded as a
+Release asset, so the installer returns to roughly 106 MB. This avoids
+duplicating a large already-compressed archive inside the installer.
 
 Additional actual source-picker/lifecycle QA is available in
 `scripts/test-includeapi-runtime.mjs`, with a new isolated profile and the player
@@ -101,9 +97,12 @@ marked custom/dirty and cannot be published as an official release.
 These build commands do not push, merge, tag or publish. Publication requires
 separate user authorization after final-byte, real-source and license checks.
 Use a draft Release, verify uploaded assets by downloaded bytes, then publish
-with the concise version title and Changelog-only notes. Mark `-beta.N` versions
-as prereleases and `0.2.6` as stable. Do not rewrite old assets or tags. Publish
-the two EXE installers and list their SHA-256 hashes in the release notes.
+with the concise version title and only the user-visible update points in the
+release body. Mark `-beta.N` versions as prereleases and `0.2.6` as stable.
+Publish the two EXE installers. Put installation, upgrade, source-link,
+known-issue and SHA-256 details in `CHANGELOG.md` and `SHA256SUMS.txt`, not in
+the public release body. Do not rewrite old assets or tags except for an
+explicitly authorized same-version reissue.
 
 The withdrawn 0.2.3 had a one-time authorized same-version republication. It
 does not change the normal no-rewrite rule. Old digests and withdrawal evidence

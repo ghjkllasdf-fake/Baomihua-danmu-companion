@@ -7,17 +7,14 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { allowedEntry, inventory, releaseNames, assertPayloadBudget, validateApiProvenance, releaseVersions, assertReleaseGuide, releaseSourceStatus, candidateApiDirectory, nativePublishEntry, retainedResourceCultures } from '../scripts/release-lib.mjs';
 
-test('installer payload admits the corresponding-source archive only with an API inventory', async () => {
+test('installer payload rejects an embedded corresponding-source archive', async () => {
   const root = await mkdtemp(join(tmpdir(), 'DanmuInstallerSource-'));
   const path = 'licenses/CorrespondingSource/DanmuCompanion-0.2.5.1-corresponding-source.zip';
   try {
     await mkdir(join(root, 'licenses', 'CorrespondingSource'), { recursive: true });
     await writeFile(join(root, path), 'source fixture');
     await assert.rejects(inventory(root), /Forbidden payload entry/);
-    const records = await inventory(root, []);
-    assert.equal(records[0].path, path);
-    assert.equal(assertPayloadBudget(records, 0, true), records[0].length);
-    assert.throws(() => assertPayloadBudget(records, 0, false));
+    await assert.rejects(() => inventory(root, []), /Forbidden payload entry/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -69,7 +66,7 @@ test('runtime API notices are rendered from current source for the exact release
   const { renderApiNotice } = await import('../scripts/release-lib.mjs');
   assert.equal(typeof renderApiNotice, 'function');
   const template = await readFile(new URL('../backend/NOTICES.md', import.meta.url), 'utf8');
-  const stale = Buffer.from('DanmuCompanion-0.1.1-beta.3-corresponding-source.zip');
+  const stale = Buffer.from('https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.1.1-beta.3.zip');
   const input = [{ path: 'api/THIRD-PARTY-NOTICES.md', length: stale.length, sha256: createHash('sha256').update(stale).digest('hex') }];
   const artifact = renderApiNotice(input, template, '0.1.1-beta.7');
   const payload = await mkdtemp(join(tmpdir(), 'DanmuApiNotice-'));
@@ -77,9 +74,8 @@ test('runtime API notices are rendered from current source for the exact release
     await mkdir(join(payload, 'api'));
     await writeFile(join(payload, input[0].path), artifact.bytes);
     const actual = await readFile(join(payload, input[0].path), 'utf8');
-    assert.match(actual, /DanmuCompanion-0\.1\.1-beta\.7-corresponding-source\.zip/);
-    assert.match(actual, /\/releases\/tag\/v0\.1\.1-beta\.7/);
-    assert.doesNotMatch(actual, /beta\.3|DanmuCompanion-VERSION/);
+    assert.match(actual, /\/archive\/refs\/tags\/v0\.1\.1-beta\.7\.zip/);
+    assert.doesNotMatch(actual, /beta\.3|vVERSION/);
     assert.deepEqual(await inventory(payload, artifact.files), artifact.files);
     assert.equal(input[0].sha256, createHash('sha256').update(stale).digest('hex'), 'Prepared input provenance must remain unchanged.');
   } finally { await rm(payload, { recursive: true, force: true }); }
@@ -181,8 +177,8 @@ test('includeAPI names and size budget are explicit and leave ordinary defaults 
   assert.equal(releaseNames('0.1.0-beta.3', true).portable, 'DanmuCompanion-0.1.0-beta.3-win-x64-includeAPI-portable.zip');
   assert.equal(assertPayloadBudget([{ length: 300 * 1024 * 1024 }], 0, true), 300 * 1024 * 1024);
   assert.throws(() => assertPayloadBudget([{ length: 300 * 1024 * 1024 }]));
-  assert.equal(assertPayloadBudget([{ length: 390 * 1024 * 1024 }], 0, true), 390 * 1024 * 1024);
-  assert.throws(() => assertPayloadBudget([{ length: 400 * 1024 * 1024 }], 1, true));
+  assert.equal(assertPayloadBudget([{ length: 340 * 1024 * 1024 }], 0, true), 340 * 1024 * 1024);
+  assert.throws(() => assertPayloadBudget([{ length: 350 * 1024 * 1024 }], 1, true));
 });
 
 test('includeAPI admits only exact inventoried bytes and never permits PowerShell or launch scripts', async () => {

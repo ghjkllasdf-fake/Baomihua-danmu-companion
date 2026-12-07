@@ -1,8 +1,11 @@
 # Corresponding source for includeAPI
 
-This tree accompanies the executable release. `upstream/original/` is the
-unchanged huangxd-/danmu_api commit 4d325e096bbbf0c1ff261a9bfa638f7c58784f60;
-`upstream/modified/` is the exact source shipped by includeAPI. Original root
+The public source download for this release is the GitHub tag archive at
+`https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.2.6.zip`.
+It contains the project source, adapter, patches and build controls. The
+unchanged upstream is huangxd-/danmu_api commit
+74bb105bdefd9a36693ee5e6776dbefdae59d5ed; the modified worker is produced by
+the exact patch below. Original root
 LICENSE is GNU AGPL version 3 while its original package.json says ISC; both
 are retained. The modified worker and `project/backend/entry.mjs` are offered
 under AGPL-3.0-only. The changes dated 2026-10-29 are described and executable
@@ -29,36 +32,37 @@ setting. This is in `project/backend/entry.mjs`, not a third source patch;
 provider restrictions and response-size, timeout and concurrency bounds remain.
 
 Read VERSION from the `<Version>` value in `project/desktop/NativeCommon.props`.
-The corresponding-source archive must be taken from the same Release as the executable.
+Use the source link for the same version as the executable. The installer does
+not embed a source ZIP.
 
 ## Rebuild and install a modified copy
 
-On Windows x64, unpack this source ZIP. The `project/` directory contains the
-application source, adapter, pinned runtime manifest and lock, preparation and
-installation code. The unmodified source can be checked and prepared by running
-the following commands from `project/`:
+On Windows x64, clone the repository or unpack the tag archive. The repository
+root contains the application source, adapter, pinned runtime manifest and lock,
+preparation and installation code. The unmodified source can be checked and
+prepared by running the following commands from the repository root:
 
-    node backend/prepare-corresponding-source.mjs
     node scripts/prepare-includeapi.mjs
     node --test backend/tests/*.test.mjs
     node backend/tests/real-worker-health.mjs
 
-These commands use build-time Node/npm and Windows `tar.exe`. The corresponding
-source preparer first uses the included `third-party/archives/`, and otherwise
-downloads only inputs matching the pinned SHA-256. The runtime preparer uses
-npm ci with the production lock, disables package scripts and applies the two
-verified patches. It does not require an application signing key. Full installer
-build instructions and pinned .NET/Inno inputs are in
-`project/docs/INCLUDEAPI-BUILD.md`. The application runtime itself does not
-install Node/npm or restore packages.
+These commands use build-time Node/npm and Windows `tar.exe`. The runtime
+preparer downloads the pinned upstream and Node inputs, uses npm ci with the
+production lock, disables package scripts and applies the two verified patches.
+`backend/dependency-sources.json` lists every dependency's preferred source URL,
+commit, npm archive and SHA-256 for offline review. It does not require an
+application signing key. Full installer build instructions and pinned
+.NET/Inno inputs are in `docs/INCLUDEAPI-BUILD.md`. The application runtime
+itself does not install Node/npm or restore packages.
 
 ## Replace the LGPL library
 
 The installed application's manifest checks file hashes, so editing its
 `node_modules` in place is not sufficient. To build a compatible replacement:
 
-1. Extract `third-party/archives/source-dan-uni-dan-any-2.3.9-401205834f37.zip`
-   to a short, user-writable path; on Windows use an extractor that handles the
+1. Download the `@dan-uni/dan-any` source archive URL recorded in
+   `backend/dependency-sources.json` and extract it to a short, user-writable
+   path; on Windows use an extractor that handles the
    repository's `.github/copilot-instructions.md` symlink or treats it as an
    ordinary text file. Edit the preferred TypeScript files in `src/`.
 2. With the source package's declared Bun 1.3.14 available for development,
@@ -68,9 +72,9 @@ The installed application's manifest checks file hashes, so editing its
    database schema. On Windows the upstream `db:generate` helper currently
    converts a file URL with `.pathname`, producing an invalid `/C:/...` path;
    database schema changes require correcting that upstream helper separately.
-3. If `project/` is from this ZIP rather than a Git checkout, initialize a local
-   Git repository and make an initial commit; the application builder needs a
-   local source identity. From `project/`, run:
+3. If you downloaded a ZIP rather than cloning the Git repository, initialize a
+   local Git repository and make an initial commit; the application builder
+   needs a local source identity. From the repository root, run:
 
        git init
        git add .
@@ -94,9 +98,10 @@ and required notices as well; the stock source inventory alone does not cover
 your changes. A modification that adds dependencies requires editing and
 revalidating the lock and build controls rather than using this simple option.
 
-Original npm tarballs in `third-party/archives/` may be fed to an npm cache for an offline
-build; network access to the pinned npm registry is used by the normal build
-command. SHA-256 and npm integrity are pinned, but rebuilding with a different
-npm or compiler version is not claimed to be bit-for-bit reproducible.
-Licenses and notices accompany the individual upstream and dependency sources.
-No warranty is provided, subject to the applicable licenses.
+Original npm tarballs listed in `backend/dependency-sources.json` may be fed to
+an npm cache for an offline build; network access to the pinned npm registry is
+used by the normal build command. SHA-256 and npm integrity are pinned, but
+rebuilding with a different npm or compiler version is not claimed to be
+bit-for-bit reproducible. Licenses and notices accompany the individual
+upstream and dependency sources. No warranty is provided, subject to the
+applicable licenses.
