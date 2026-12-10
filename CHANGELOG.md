@@ -7,6 +7,10 @@
 
 本版仍提供普通版和内置服务版两个 EXE 安装包。升级前请从托盘退出旧版，个人设置无需清除。
 
+项目源码可从 [GitHub v0.2.7 源码归档](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.2.7.zip) 下载；上游提交、依赖源码地址和构建说明见源码中的 `backend/CORRESPONDING-SOURCE.md`。安装包和 `SHA256SUMS.txt` 中的 SHA-256 可用于核对下载文件。
+
+已知问题：外部界面自动化或可访问性调试工具仍可能导致字幕切换时播放器无响应；如遇到，请先退出此类工具并重启播放器。
+
 ## 0.2.6
 
 - 爆米花升级到新版本后，伴侣仍能继续跟踪播放进度，不再因为版本变化而停止同步。
