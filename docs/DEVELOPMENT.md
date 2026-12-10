@@ -211,7 +211,6 @@ API 使用当前 Windows 用户的 ProtectedData 加密，保存在 `%LOCALAPPDA
 | 独立采样计时 | `scripts/Measure-ProbeTiming.ps1` + `scripts/Summarize-ProbeTiming.mjs`；不等于监督进程或屏幕呈现验收 |
 | 契约核对 | `scripts/Test-SettingsContract.ps1`、`scripts/Test-SnapshotContract.ps1` |
 | 原生皮肤与浏览器示意 | `tests/SkinVisualRuntime`、`tests/Test-AppearanceRuntime.ps1`；`scripts/Capture-Skins.mjs` 仅生成隔离浏览器设计演示 |
-| 历史 WPF 实验 | `scripts/Measure-WpfCadence.ps1`、`scripts/diagnostics/WpfInputDiagnostic.cs`；显式运行的合成实验，不是产品渲染或性能门禁 |
 
 ## 文档截图、隐私与许可
 
