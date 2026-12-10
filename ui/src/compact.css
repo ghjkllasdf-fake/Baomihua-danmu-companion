@@ -6,6 +6,8 @@
 .mini-app .compact-startup { margin: 0; padding: 0; border: 0; }
 .mini-app .compact-startup .toggle-row { padding: 0; gap: 8px; min-height: 24px; }
 .mini-app .compact-startup .error { max-width: 280px; margin-top: 6px; }
+.mini-app .player-launch-options { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.mini-app .player-launch-options .setting-hint { margin: 2px 0 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
 .mini-toolbar input[role=switch] { width: 28px; height: 17px; flex-basis: 28px; }
 .mini-toolbar input[role=switch]::after { width: 11px; height: 11px; }
 .mini-toolbar input[role=switch]:checked::after { left: 14px; }

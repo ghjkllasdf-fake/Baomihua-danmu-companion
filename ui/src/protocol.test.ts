@@ -28,6 +28,16 @@ describe('command contract boundary', () => {
     expect(validResult('set-startup', { enabled: true })).toBe(true);
     expect(validResult('set-startup', { enabled: 'true' })).toBe(false);
   });
+  it('only accepts a boolean player-launch choice and a confirmed boolean result', () => {
+    expect(validPayload('get-player-launch', {})).toBe(true);
+    expect(validPayload('set-player-launch', { enabled: false })).toBe(true);
+    expect(validPayload('set-player-launch', { enabled: true })).toBe(true);
+    expect(validPayload('set-player-launch', { enabled: 'true' })).toBe(false);
+    expect(validPayload('set-player-launch', { enabled: true, path: 'untrusted' })).toBe(false);
+    expect(validResult('get-player-launch', { enabled: false })).toBe(true);
+    expect(validResult('set-player-launch', { enabled: true })).toBe(true);
+    expect(validResult('set-player-launch', { enabled: 'true' })).toBe(false);
+  });
   it.each<[CommandType, unknown, unknown]>([
     ['hello', {}, hello], ['get-settings', {}, snapshot], ['update-settings', { settings: defaultSettings }, snapshot],
     ['configure-api', { apiBase: api.apiBase }, { configured: true }],

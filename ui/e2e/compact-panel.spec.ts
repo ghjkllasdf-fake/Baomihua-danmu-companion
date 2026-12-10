@@ -100,6 +100,33 @@ test('compact panel has rows and header toggles, no product preview, and local n
   expect(violations.filter(value => value.impact === 'critical' || value.impact === 'serious')).toEqual([]);
 });
 
+test('native panel visibility events always return the next open to the main page', async ({ page }) => {
+  await page.addInitScript(settings => {
+    const callbacks: ((event: { data: unknown }) => void)[] = [];
+    Object.assign(window, { emitPanelHidden: (type: 'panel-hidden' | 'panel-opened') =>
+      callbacks.forEach(callback => callback({ data: { type } })) });
+    Object.defineProperty(window, 'chrome', { configurable: true, value: { webview: {
+      addEventListener: (_: string, callback: (event: { data: unknown }) => void) => callbacks.push(callback),
+      postMessage: (message: { id: string; type: string }) => {
+        const data = message.type === 'hello' ? { protocolVersion: 1, capabilities: ['media-context-v1', 'tray-flyout-v1'],
+          apiBase: '', settings, settingsRevision: 0, stateSequence: 0 } : {};
+        setTimeout(() => callbacks.forEach(callback => callback({ data: { type: 'response', id: message.id, ok: true, data } })), 10);
+      },
+    } } });
+  }, defaultSettings);
+  await page.goto('/');
+  await page.getByRole('button', { name: '更多设置', exact: true }).click();
+  await expect(page.locator('#more-settings')).toBeVisible();
+  await page.evaluate(() => (window as unknown as { emitPanelHidden(type: 'panel-hidden'): void }).emitPanelHidden('panel-hidden'));
+  await expect(page.locator('#more-settings')).not.toBeVisible();
+  await expect(page.locator('.display-view')).toBeVisible();
+  await expect(page.locator('.footer-actions .more-link')).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: '更多设置', exact: true }).click();
+  await page.evaluate(() => (window as unknown as { emitPanelHidden(type: 'panel-opened'): void }).emitPanelHidden('panel-opened'));
+  await expect(page.locator('#more-settings')).not.toBeVisible();
+  await expect(page.locator('.display-view')).toBeVisible();
+});
+
 test('Escape from a focused closed select requests hide, never process exit', async ({ page }) => {
   await page.addInitScript(settings => {
     const callbacks: ((event: { data: unknown }) => void)[] = [];

@@ -28,6 +28,7 @@ public sealed class DesktopWindow : Form
     private readonly DesktopTray tray;
     private readonly TrayFlyout flyout;
     private readonly StartupRegistration startup;
+    private readonly StartupRegistration playerLaunch;
     private readonly Icon applicationIcon;
     private readonly System.Windows.Forms.Timer timer = new() { Interval=200 };
     private readonly string root, preferences, apiPreferences, appearancePreferences;
@@ -98,12 +99,14 @@ public sealed class DesktopWindow : Form
         loadingPanel.BringToFront();
         SetLoadingPalette();
         surface.Resize+=(_,_)=>UpdateBrowserPresentation();
-        VisibleChanged+=(_,_)=>UpdateBrowserPresentation();
+        VisibleChanged+=(_,_)=>WindowVisibilityChanged();
         Resize+=(_,_)=>UpdateBrowserPresentation();
         LocationChanged+=(_,_)=>UpdateBrowserPresentation();
         overlay=new OverlayHost(); overlay.SetSettings(Settings);
         probe=new PlayerProbe(root); probe.SampleUpdated+=QueuePlayerUpdate; sample=probe.Latest;
         startup=new StartupRegistration(root);
+        playerLaunch=new StartupRegistration(root,playerLaunch:true,launchWatcher:_=>PlayerLaunchWatcher.StartDetached(paths),
+            playerLaunchArguments:PlayerLaunchWatcher.WatchArguments(paths));
         tray=new DesktopTray(root,OpenWorkbench,RequestExit,(anchor,wasVisible)=>{if(wasVisible || Visible)HideWorkbench();else OpenWorkbenchAt(anchor);},()=>Visible);
         flyout=new TrayFlyout(this,()=>tray.MenuVisible);
         automaticMatcher=new AutomaticMatcher(api.FetchAsync,ApplyAutomaticMatch,OnAutomaticState,message=>tray.ShowFailure(message),localApi==null ? 0 : 3)
@@ -177,6 +180,12 @@ public sealed class DesktopWindow : Form
         controller.IsVisible=Ready && Visible && WindowState!=FormWindowState.Minimized;
         if(controller.IsVisible)controller.NotifyParentWindowPositionChanged();
         loadingPanel.Visible=!Ready;
+    }
+    private void WindowVisibilityChanged()
+    {
+        UpdateBrowserPresentation();
+        if(!Ready || closing)return;
+        Send(new {type=Visible ? "panel-opened" : "panel-hidden"});
     }
     private void SetLoadingPalette()
     {
@@ -431,7 +440,7 @@ public sealed class DesktopWindow : Form
             type=msg.GetProperty("type").GetString()??"";
             var payload=msg.GetProperty("payload");
             object result;
-            if (type=="hello") { Ready=true; UpdateBrowserPresentation(); updater.StartAutomatic(); result=new { apiBase, apiSaved=localApi==null && apiBase.Length>0 && apiBase==savedApiBase,apiNotice, settings=Settings, settingsRevision, stateSequence, protocolVersion=1, capabilities=localApi==null ? new[] { "media-context-v1","automatic-match-v1","desktop-lifecycle-v1","tray-flyout-v1","tray-view-size-v1","api-persistence-v1","appearance-v1","github-release-notice-v1" } : new[] { "media-context-v1","automatic-match-v1","desktop-lifecycle-v1","tray-flyout-v1","tray-view-size-v1","api-persistence-v1","embedded-api-v1","appearance-v1","github-release-notice-v1" },localApi=localApi?.View,appearance=Appearance,update=updater.View }; }
+            if (type=="hello") { Ready=true; UpdateBrowserPresentation(); updater.StartAutomatic(); result=new { apiBase, apiSaved=localApi==null && apiBase.Length>0 && apiBase==savedApiBase,apiNotice, settings=Settings, settingsRevision, stateSequence, protocolVersion=1, capabilities=localApi==null ? new[] { "media-context-v1","automatic-match-v1","desktop-lifecycle-v1","tray-flyout-v1","tray-view-size-v1","api-persistence-v1","appearance-v1","github-release-notice-v1","player-launch-v1" } : new[] { "media-context-v1","automatic-match-v1","desktop-lifecycle-v1","tray-flyout-v1","tray-view-size-v1","api-persistence-v1","embedded-api-v1","appearance-v1","github-release-notice-v1","player-launch-v1" },localApi=localApi?.View,appearance=Appearance,update=updater.View }; }
             else if (type=="get-settings") result=new { settings=Settings,settingsRevision };
             else if(type is "get-update" or "set-update-preferences" or "check-update" or "cancel-update" or "open-update-page")
             {
@@ -488,6 +497,14 @@ public sealed class DesktopWindow : Form
                     (write && (!payload.TryGetProperty("enabled",out var flag) || flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False))))
                     throw new ArgumentException("开机启动设置格式无效。");
                 result=new {enabled=write ? startup.SetEnabled(payload.GetProperty("enabled").GetBoolean()) : startup.Enabled};
+            }
+            else if (type is "get-player-launch" or "set-player-launch")
+            {
+                bool write=type=="set-player-launch";
+                if(payload.ValueKind!=JsonValueKind.Object || payload.EnumerateObject().Count()!=(write ? 1 : 0) ||
+                    (write && (!payload.TryGetProperty("enabled",out var flag) || flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False))))
+                    throw new ArgumentException("随爆米花启动设置格式无效。");
+                result=new {enabled=write ? playerLaunch.SetEnabled(payload.GetProperty("enabled").GetBoolean()) : playerLaunch.Enabled};
             }
             else if (type is "configure-api" or "save-api")
             {

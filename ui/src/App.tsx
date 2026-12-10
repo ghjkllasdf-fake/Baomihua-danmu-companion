@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { inDesktop, request, revokeConnection, subscribe, subscribeConnection, type Connection } from './bridge';
+import { inDesktop, request, revokeConnection, subscribe, subscribeConnection, subscribePanelHidden, type Connection } from './bridge';
 import { defaultSettings, emptyPlayer, formatTime, parseTime, playbackStatus, validLocalApi, validPlayer, type LocalApi, type Settings } from './model';
 import { SettingsSession, settingsStatusText, type SettingsStatus } from './settings-session';
 import { createNativeNoticeHandler } from './host-notices';
 import { initialPlayback, observePlayer } from './player-observation';
 import { DisplaySettings } from './components/DisplaySettings';
 import { StartupOptions } from './components/StartupOptions';
+import { PlayerLaunchOptions } from './components/PlayerLaunchOptions';
 import { SourcePanel } from './components/SourcePanel';
 import { ApiConnection } from './components/ApiConnection';
 import { LocalApiConnection } from './components/LocalApiConnection';
@@ -32,6 +33,7 @@ export function App() {
   const [desktopLifecycle, setDesktopLifecycle] = useState(false);
   const [trayViewSize, setTrayViewSize] = useState(false);
   const [apiPersistence, setApiPersistence] = useState(false), [apiSaved, setApiSaved] = useState(false), [apiNotice, setApiNotice] = useState('');
+  const [playerLaunch, setPlayerLaunch] = useState(false);
   const [localApi, setLocalApi] = useState<LocalApi>();
   const [count, setCount] = useState(0), [error, setError] = useState(''), [manual, setManual] = useState('00:00:00');
   const [settingsStatus, setSettingsStatus] = useState<SettingsStatus>('preview'), [settingsError, setSettingsError] = useState('');
@@ -59,6 +61,7 @@ export function App() {
           setTrayViewSize(connection.hello.capabilities.includes('tray-view-size-v1'));
           setCanHide(connection.hello.capabilities.includes('tray-flyout-v1'));
           setApiPersistence(connection.hello.capabilities.includes('api-persistence-v1'));
+          setPlayerLaunch(connection.hello.capabilities.includes('player-launch-v1'));
           setApiSaved(connection.hello.apiSaved === true); setApiNotice(connection.hello.apiNotice || '');
           embeddedApi = connection.hello.capabilities.includes('embedded-api-v1');
           localState = embeddedApi ? connection.hello.localApi?.state : undefined;
@@ -71,6 +74,7 @@ export function App() {
         setTrayViewSize(false);
         setCanHide(false);
         setApiPersistence(false);
+        setPlayerLaunch(false);
         latestPlayback.current = observePlayer(latestPlayback.current, emptyPlayer); setPlayback(latestPlayback.current); setCount(0);
         setConnectionError(connection.status === 'failed' ? connection.message : '');
       }
@@ -107,6 +111,10 @@ export function App() {
     if (inDesktop) void request('hello').catch(() => undefined);
     return () => { active = false; stopConnection(); stop(); session.dispose(); if (settingsSession.current === session) settingsSession.current = null; };
   }, []);
+  useEffect(() => subscribePanelHidden(() => {
+    setView('display');
+    requestAnimationFrame(() => { if (mainPanel.current) mainPanel.current.scrollTop = 0; });
+  }), []);
   useEffect(() => {
     if (!trayViewSize) return;
     const trayView = view === 'display' ? 'home' : view === 'sources' ? 'search' : 'settings';
@@ -177,6 +185,7 @@ export function App() {
       <div id="more-settings" hidden={view !== 'more'} className="more-view">
         {view === 'more' && <h2 className="sr-only" ref={viewHeading} tabIndex={-1}>更多设置</h2>}
         <DisplaySettings settings={settings} update={update} view="advanced" />
+        {playerLaunch && <PlayerLaunchOptions available={connected} />}
         {localApi && <LocalApiConnection localApi={localApi} available={connected} onApply={applyLocalSources} />}
         <details className="manual-sync"><summary>手动时间校准 <span>{auto ? '自动同步中，无需手动校准' : '播放器未公开时间时使用'}</span></summary><div className="manual-controls"><label htmlFor="manual-time">视频当前时间</label><input id="manual-time" value={manual} onChange={e => setManual(e.target.value)} disabled={auto} /><button className="secondary" disabled={!connected || auto} onClick={() => void manualClock(true)}>校时并播放</button><button className="text-button" disabled={!connected || auto} onClick={() => void manualClock(false)}>校时并暂停</button></div></details>
         <UpdatePanel {...updates} />
