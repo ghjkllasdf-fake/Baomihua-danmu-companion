@@ -8,6 +8,8 @@ public sealed class ApplicationPaths
 {
     public string Root {get;}
     public string DataRoot {get;}
+    public string Profile {get;}
+    public bool CustomDataRoot {get;}
     public string ProfileRoot {get;}
     public string ApiPreferences {get;}
     public string Preferences=>Path.Combine(ProfileRoot,"preferences.json");
@@ -25,6 +27,8 @@ public sealed class ApplicationPaths
         if(userDataRoot!=null && !Path.IsPathFullyQualified(userDataRoot))
             throw new ArgumentException("Data root must be an absolute path.");
         Root=Path.GetFullPath(applicationRoot);
+        Profile=profile;
+        CustomDataRoot=userDataRoot!=null;
         DataRoot=Path.GetFullPath(userDataRoot??Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BaomihuaDanmuCompanion"));
         ProfileRoot=Path.Combine(DataRoot,profile);

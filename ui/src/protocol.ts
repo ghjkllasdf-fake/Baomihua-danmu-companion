@@ -25,6 +25,8 @@ export interface Commands {
   'set-local-sources': Command<{ sources: string[] }, LocalApi>;
   'get-startup': Command<never, { enabled: boolean }>;
   'set-startup': Command<{ enabled: boolean }, { enabled: boolean }>;
+  'get-player-launch': Command<never, { enabled: boolean }>;
+  'set-player-launch': Command<{ enabled: boolean }, { enabled: boolean }>;
   search: Command<ApiPayload & { expectedMediaRevision?: number }, { animes: Anime[]; seasonRefined?: true }>;
   episodes: Command<ApiPayload, { bangumi: { episodes: Episode[] } }>;
   comments: Command<ApiPayload & { expectedMediaRevision: number; sourceTitle?: string }, { count: number }>;
@@ -47,13 +49,14 @@ const keys = (value: object, expected: string[]) => Object.keys(value).length ==
 export function validPayload(type: CommandType, value: unknown): boolean {
   if (!record(value)) return false;
   switch (type) {
-    case 'hello': case 'get-settings': case 'get-startup': case 'get-local-api': case 'get-appearance': case 'cancel': case 'close': case 'hide':
+    case 'hello': case 'get-settings': case 'get-startup': case 'get-player-launch': case 'get-local-api': case 'get-appearance': case 'cancel': case 'close': case 'hide':
     case 'get-update': case 'check-update': case 'cancel-update': case 'open-update-page': return keys(value, []);
     case 'set-update-preferences': return validUpdatePreferences(value);
     case 'set-appearance': return validAppearance(value);
     case 'set-tray-view': return keys(value, ['view']) && typeof value.view === 'string' && ['home', 'settings', 'search'].includes(value.view);
     case 'set-local-sources': return keys(value, ['sources']) && validLocalSources(value.sources);
     case 'set-startup': return keys(value, ['enabled']) && typeof value.enabled === 'boolean';
+    case 'set-player-launch': return keys(value, ['enabled']) && typeof value.enabled === 'boolean';
     case 'update-settings': return keys(value, ['settings']) && validSettings(value.settings) && keys(value.settings, Object.keys(defaultSettings));
     case 'manual-clock': return keys(value, ['positionMs', 'playing']) && clock(value);
     case 'configure-api': return keys(value, ['apiBase']) && validPayload('search', { apiBase: value.apiBase, value: 'configuration' });
@@ -81,7 +84,7 @@ export function validResult<K extends CommandType>(type: K, value: unknown): val
     case 'get-local-api': case 'set-local-sources': return validLocalApi(value);
     case 'get-settings': case 'update-settings': return validSettingsSnapshot(value);
     case 'get-appearance': case 'set-appearance': return validAppearanceSnapshot(value);
-    case 'get-startup': case 'set-startup': return keys(value, ['enabled']) && typeof value.enabled === 'boolean';
+    case 'get-startup': case 'set-startup': case 'get-player-launch': case 'set-player-launch': return keys(value, ['enabled']) && typeof value.enabled === 'boolean';
     case 'configure-api': return value.configured === true;
     case 'save-api': return keys(value, ['apiBase', 'saved']) && typeof value.saved === 'boolean' &&
       typeof value.apiBase === 'string' && value.saved === Boolean(value.apiBase) && validPayload('save-api', { apiBase: value.apiBase });

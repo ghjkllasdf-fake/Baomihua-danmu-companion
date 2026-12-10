@@ -9,6 +9,7 @@ interface WebViewBridge {
 declare global { interface Window { chrome?: { webview?: WebViewBridge } } }
 const pending = new Map<string, { type: CommandType; resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 const listeners = new Set<(data: unknown) => void>();
+const panelHiddenListeners = new Set<() => void>();
 export type Connection = { status: 'checking' } | { status: 'failed'; message: string } | { status: 'ready'; hello: Hello };
 const connectionListeners = new Set<(connection: Connection) => void>();
 let connection: Connection = { status: 'checking' }, handshakeEpoch = 0;
@@ -37,6 +38,10 @@ window.chrome?.webview?.addEventListener('message', event => {
   const msg: unknown = event.data;
   if (!record(msg)) return;
   const value = msg;
+  if (value.type === 'panel-hidden' || value.type === 'panel-opened') {
+    panelHiddenListeners.forEach(listener => listener());
+    return;
+  }
   if (value.type === 'state') {
     if (!stateReady || typeof value.sequence !== 'number' || !Number.isSafeInteger(value.sequence) || value.sequence <= lastStateSequence) return;
     lastStateSequence = value.sequence; listeners.forEach(listener => listener(value.data)); return;
@@ -91,7 +96,7 @@ export function request<C extends HostRequest>(...command: C): Promise<Result<C[
       reject(error);
     };
     const timeoutMs = type === 'check-update' ? 26 * 60000 :
-      ['update-settings', 'get-settings', 'get-startup', 'set-startup', 'save-api', 'get-appearance', 'set-appearance', 'get-update', 'set-update-preferences', 'cancel-update', 'open-update-page'].includes(type) ? 10000 : 190000;
+      ['update-settings', 'get-settings', 'get-startup', 'set-startup', 'get-player-launch', 'set-player-launch', 'save-api', 'get-appearance', 'set-appearance', 'get-update', 'set-update-preferences', 'cancel-update', 'open-update-page'].includes(type) ? 10000 : 190000;
     const timer = setTimeout(() => { pending.delete(id); fail(new HostTimeoutError()); }, timeoutMs);
     pending.set(id, { type, resolve: value => {
       if (validResult(type, value)) resolve(value);
@@ -108,4 +113,9 @@ export function subscribeConnection(listener: (connection: Connection) => void):
 export function subscribe(listener: (data: unknown) => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
+}
+
+export function subscribePanelHidden(listener: () => void): () => void {
+  panelHiddenListeners.add(listener);
+  return () => { panelHiddenListeners.delete(listener); };
 }

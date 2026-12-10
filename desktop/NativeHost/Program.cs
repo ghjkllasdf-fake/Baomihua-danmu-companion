@@ -10,7 +10,7 @@ internal static class NativeHost
     [STAThread]
     private static int Main(string[] args)
     {
-        int smoke=0,debugPort=0;string profile="app",dataRoot=null,result=null;bool check=false,open=false,removeStartup=false;
+        int smoke=0,debugPort=0;string profile="app",dataRoot=null,result=null;bool check=false,open=false,removeStartup=false,watchPlayer=false;
         try
         {
             Console.OutputEncoding=new System.Text.UTF8Encoding(false);
@@ -21,6 +21,7 @@ internal static class NativeHost
                 {
                     case "--check":check=true;break;
                     case "--open":open=true;break;
+                    case "--watch-player":watchPlayer=true;break;
                     case "--remove-startup":removeStartup=true;break;
                     case "--smoke-seconds":smoke=int.Parse(Value());if(smoke is <1 or >120)throw new ArgumentException("Smoke duration must be 1-120 seconds.");break;
                     case "--debug-port":debugPort=int.Parse(Value());if(debugPort is <1 or >65535)throw new ArgumentException("Invalid debug port.");break;
@@ -32,7 +33,17 @@ internal static class NativeHost
             }
             if(!OperatingSystem.IsWindows() || !Environment.Is64BitProcess)throw new PlatformNotSupportedException("Windows x64 is required.");
             var paths=new ApplicationPaths(AppContext.BaseDirectory,profile,dataRoot);
-            if(removeStartup){new StartupRegistration(paths.Root).RemoveOwnedNative();return 0;}
+            if(removeStartup)
+            {
+                new StartupRegistration(paths.Root).RemoveOwnedNative();
+                new StartupRegistration(paths.Root,playerLaunch:true,playerLaunchArguments:PlayerLaunchWatcher.WatchArguments(paths)).RemoveOwnedNative();
+                return 0;
+            }
+            if(watchPlayer)
+            {
+                NativeRuntime.ValidateApplication(paths);
+                return PlayerLaunchWatcher.Run(paths);
+            }
             NativeRuntime.ValidateApplication(paths);
             NativeRuntime.LoadMediaProjection(paths.Root);
             if(check){Console.WriteLine("PASS: native executable payload and projection dependencies.");return 0;}

@@ -32,6 +32,7 @@ internal static class DistributionTests
                 return 0;
             }
             if(args.Length==1 && args[0]=="--player-privilege-tests"){PlayerPrivilegeTests.Run();return 0;}
+            if(args.Length==1 && args[0]=="--native-startup-tests"){NativeStartupTests.Run();return 0;}
             if(args.Length==1 && args[0]=="--automatic-match-tests"){AutomaticMatchTests.Run().GetAwaiter().GetResult();return 0;}
             if(args.Length==1 && args[0]=="--playback-rate-tests"){PlaybackRateTests.Run();ProbeTransportTests.Run("All").GetAwaiter().GetResult();return 0;}
             if(args.Length==1 && args[0]=="--media-session-isolation-tests"){MediaSessionIsolationTests.Run();return 0;}

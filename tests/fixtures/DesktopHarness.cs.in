@@ -19,8 +19,13 @@ public sealed class DesktopHarness : IDisposable
     public readonly FakeApi api=new();
     public readonly FakeProbe probe=new();
     public readonly FakeOverlay overlay=new();
+    public PlayerProbe toolbarProbe;
+    public readonly FakeTimer toolbarTimer=new();
+    public PlayerToolbar toolbar;
+    public bool toolbarPreview;
     public FakeTray tray=new();
     public FakeStartup startup=new();
+    public FakeStartup playerLaunch=new();
     public FakeUpdater updater=new();
     public bool Visible=>!Hidden;
     public FormWindowState WindowState=>FormWindowState.Normal;
@@ -37,6 +42,7 @@ public sealed class DesktopHarness : IDisposable
     public long appearanceRevision;
     public FakeAppearanceSettings appearanceSettings=new();
     public object surface,controller;
+    public string root="";
     public object Appearance=>new{appearanceSettings.Skin,appearanceSettings.ReduceTransparency,revision=appearanceRevision,backdrop,notice=appearanceNotice};
     public FakeEmbeddedApi localApi;
     public string localSourcesFile="";
@@ -60,6 +66,9 @@ public sealed class DesktopHarness : IDisposable
     public void EmitState()=>PushState();
     public JsonElement LastState()=>JsonSerializer.Deserialize<JsonElement>(States.Last());
     public void BeginInvoke(Action action)=>action();
+    public void UpdateToolbar() { }
+    public void UpdateBrowserPresentation() { }
+    public void SetLoadingPalette() { }
     public void Close()=>closing=true;
     public void RequestExit()=>closing=true;
     public void HideWorkbench()=>Hidden=true;
@@ -82,6 +91,8 @@ public sealed class DesktopHarness : IDisposable
     }
     public void Dispose() { pending.Cancel(); pending.Dispose(); }
 /*UPDATE_PLAYER*/
+/*ON_NAVIGATION*/
+/*SETTINGS_COMMIT*/
 /*PUSH_STATE*/
 /*ON_MESSAGE*/
 }
@@ -104,6 +115,22 @@ public sealed class FakeProbe
         set { latest=value; }
     }
 }
+public sealed class PlayerProbe
+{
+    public PlayerProbe(string root,bool toolbar=false) { }
+    public PlayerSample Latest=>null;
+}
+public sealed class PlayerToolbar
+{
+    public PlayerToolbar(Action<Action<DanmakuSettings>,bool> edit,int fadeMs) { }
+    public void Observe(DanmakuSettings settings) { }
+}
+public sealed class FakeTimer
+{
+    public event EventHandler Tick { add { } remove { } }
+    public void Start() { }
+    public void Stop() { }
+}
 public sealed class FakeOverlay
 {
     public Comment[] Comments=Array.Empty<Comment>();
@@ -111,7 +138,7 @@ public sealed class FakeOverlay
     public long Ticket;
     public void SetComments(Comment[] comments)=>Comments=comments;
     public void SetStatus(long ticket,string state,string message) {Ticket=ticket;Phase=state;}
-    public void Update(object window,double position,bool running,int revision,bool automatic,double proof,bool allowComments=true) { }
+    public void Update(object window,double position,bool running,int revision,bool automatic,double proof,bool allowComments=true,double rate=0) { }
 }
 public sealed class FakeTray { public void Update(string title,int episode,string source,int count) { } }
 public sealed class FakeFlyout { public void SetView(string view,bool includeApi){TrayViewSize.Desired(view,includeApi);} }
@@ -243,6 +270,25 @@ public static class DesktopStateTests
                 host.Message("disable-startup","set-startup",new {enabled=false});
                 Check(!host.Reply("disable-startup").GetProperty("data").GetProperty("enabled").GetBoolean() && !host.startup.Enabled,"Explicit opt-out failed.");
                 Check(host.SettingsEvents==0,"Startup changes must not rewrite display settings.");
+            });
+            Test("player-launch defaults are read-only and writes require an exact boolean payload",()=>{
+                using var host=new DesktopHarness();
+                host.Message("read-player-launch","get-player-launch",new {});
+                Check(!host.Reply("read-player-launch").GetProperty("data").GetProperty("enabled").GetBoolean() && !host.playerLaunch.Enabled,
+                    "Reading player launch enabled it.");
+                host.Message("bad-player-launch","set-player-launch",new {enabled=true,path="untrusted"});
+                Check(!host.Reply("bad-player-launch").GetProperty("ok").GetBoolean() && !host.playerLaunch.Enabled,
+                    "Untrusted fields changed player launch.");
+                host.Message("string-player-launch","set-player-launch",new {enabled="true"});
+                Check(!host.Reply("string-player-launch").GetProperty("ok").GetBoolean() && !host.playerLaunch.Enabled,
+                    "Non-boolean player launch was accepted.");
+                host.Message("enable-player-launch","set-player-launch",new {enabled=true});
+                Check(host.Reply("enable-player-launch").GetProperty("data").GetProperty("enabled").GetBoolean() && host.playerLaunch.Enabled,
+                    "Explicit player-launch opt-in failed.");
+                host.Message("disable-player-launch","set-player-launch",new {enabled=false});
+                Check(!host.Reply("disable-player-launch").GetProperty("data").GetProperty("enabled").GetBoolean() && !host.playerLaunch.Enabled,
+                    "Explicit player-launch opt-out failed.");
+                Check(host.SettingsEvents==0,"Player-launch changes must not rewrite display preferences.");
             });
             Test("manual source labels commit with comments and clear with the media epoch",()=>{
                 using var host=new DesktopHarness();host.Observe("A",1);

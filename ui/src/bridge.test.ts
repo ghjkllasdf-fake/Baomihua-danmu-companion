@@ -27,6 +27,18 @@ async function connectedBridge(native: ReturnType<typeof nativeWindow>) {
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); vi.resetModules(); });
 
 describe('bridge document identity', () => {
+  it('delivers a native panel-hidden reset without treating it as a command response', async () => {
+    vi.resetModules();
+    const native = nativeWindow(); vi.stubGlobal('window', native.window);
+    const bridge = await import('./bridge');
+    let resets = 0;
+    const stop = bridge.subscribePanelHidden(() => { resets++; });
+    native.emit({ type: 'panel-hidden' });
+    expect(resets).toBe(1);
+    stop();
+    native.emit({ type: 'panel-hidden' });
+    expect(resets).toBe(1);
+  });
   it('clears a recovered host notice from subscribed states without removing an unrelated error', async () => {
     vi.useFakeTimers(); vi.resetModules();
     const native = nativeWindow(); vi.stubGlobal('window', native.window);

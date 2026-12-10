@@ -6,14 +6,14 @@
 
 本项目不提供电影、电视剧或播放器；获取弹幕需要联网。
 
-**[下载 0.2.6 正式版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/tag/v0.2.6)** · [更新记录](CHANGELOG.md) · [遇到问题](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/issues)
+**[下载 0.2.7 正式版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/tag/v0.2.7)** · [更新记录](CHANGELOG.md) · [遇到问题](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/issues)
 
 ## 它能做什么
 
 - **自动找弹幕**：尝试识别片名和集数，同一部剧换集时优先使用之前选择的来源；找错时可以手动搜索或换源。
 - **跟随视频播放**：响应播放、暂停和进度跳转。弹幕只显示在视频窗口上；视频被遮挡或最小化时，弹幕也会被遮挡或隐藏。
 - **边看边调整**：设置弹幕区域、字号、速度、透明度、描边、阴影、密度和类型，也能屏蔽关键词、合并重复弹幕或微调时间。
-- **轻量面板**：程序驻留系统托盘，支持四种外观、开机启动和新版提醒。
+- **轻量面板**：程序驻留系统托盘，支持四种外观、开机启动、随爆米花启动和新版提醒。
 
 ### 播放器上的快捷按钮
 
@@ -29,8 +29,8 @@
 
 | 版本 | 适合谁 | 安装版 |
 |---|---|---|
-| **内置服务版（includeAPI）** | 不想自己准备弹幕服务；推荐第一次使用 | [下载安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.6/DanmuCompanion-0.2.6-win-x64-includeAPI-setup.exe) |
-| **普通版** | 已有兼容的弹幕服务地址 | [下载安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.6/DanmuCompanion-0.2.6-win-x64-setup.exe) |
+| **内置服务版（includeAPI）** | 不想自己准备弹幕服务；推荐第一次使用 | [下载安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.7/DanmuCompanion-0.2.7-win-x64-includeAPI-setup.exe) |
+| **普通版** | 已有兼容的弹幕服务地址 | [下载安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.7/DanmuCompanion-0.2.7-win-x64-setup.exe) |
 
 
 - **安装版**：运行安装包，按提示完成安装，再从开始菜单打开伴侣。
@@ -47,7 +47,7 @@
 
 如果没找到弹幕或选错作品，点击面板底部的 **“手动搜索 / 换源”**，选择作品、来源和分集。多季作品无法确认季数时，也可能需要手动选择。
 
-托盘面板的“更多设置”提供过滤、时间微调、弹幕类型和软件更新；内置服务版还可以选择弹幕来源。顶部弹幕固定显示；底部弹幕需选择“全屏”显示区域并启用底部类型。
+托盘面板的“更多设置”提供过滤、时间微调、弹幕类型和软件更新；内置服务版还可以选择弹幕来源。顶部弹幕固定显示；底部弹幕需选择“全屏”显示区域并启用底部类型。面板收起后，再次从托盘打开会回到主页；可在“更多设置”中开启“随爆米花自动启动”。
 
 ### 托盘面板
 
@@ -97,6 +97,6 @@
 
 显示设置和普通版保存的服务地址保存在当前 Windows 用户的数据目录。搜索和弹幕请求会发送给你配置的服务，或内置服务版启用的弹幕来源；请使用可信服务。为识别季数，伴侣可能读取播放器已有的首页和最近观看缓存，但不会修改缓存或上传缓存及文件路径。
 
-项目原创客户端采用 [MIT 许可](LICENSE)。内置服务包含独立许可的上游程序及依赖；项目源码可从 [v0.2.6 源码归档](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.2.6.zip) 下载，上游提交、依赖源码与构建说明见 [对应源码说明](backend/CORRESPONDING-SOURCE.md)。详见 [第三方说明](docs/THIRD-PARTY-NOTICES.md) 和 [开发构建](docs/DEVELOPMENT.md)。
+项目原创客户端采用 [MIT 许可](LICENSE)。内置服务包含独立许可的上游程序及依赖；项目源码可从 [v0.2.7 源码归档](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.2.7.zip) 下载，上游提交、依赖源码与构建说明见 [对应源码说明](backend/CORRESPONDING-SOURCE.md)。详见 [第三方说明](docs/THIRD-PARTY-NOTICES.md) 和 [开发构建](docs/DEVELOPMENT.md)。
 
 本项目与网易爆米花、弹弹play及相关弹幕服务没有官方隶属关系。

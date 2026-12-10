@@ -57,7 +57,10 @@ async function compile(fixture, version, id, label, includeApi = false) {
   const files = [...new Set([...(await walkFiles(stage)), ...apiFiles])].sort(), list = join(fixture, version + '-files.iss');
   await writeFile(list, 'procedure AddIncomingPayloadFiles(Files: TStringList);\nbegin\n' + files.map(path => `  Files.Add('${path.replaceAll('/', '\\').replaceAll("'", "''")}');`).join('\n') + '\nend;\n');
   const startup = join(fixture, 'controlled-startup.lnk');
-  const cleanup = (await readFile(join(root, 'installer', 'StartupCleanup.iss'), 'utf8')).replace("ExpandConstant('{userstartup}\\爆米花弹幕伴侣.lnk')", quote(startup));
+  const watchStartup = join(fixture, 'controlled-player-startup.lnk');
+  const cleanup = (await readFile(join(root, 'installer', 'StartupCleanup.iss'), 'utf8'))
+    .replace("ExpandConstant('{userstartup}\\爆米花弹幕伴侣.lnk')", quote(startup))
+    .replace("ExpandConstant('{userstartup}\\爆米花弹幕伴侣-随爆米花启动.lnk')", quote(watchStartup));
   const cleanupPath = join(fixture, 'StartupCleanup.iss'); await writeFile(cleanupPath, cleanup);
   let script = await readFile(join(root, 'installer', 'DanmuCompanion.iss'), 'utf8');
   script = script.replace(/#define ProductId "[^"]+"/g, `#define ProductId "{{${id}}"`)
