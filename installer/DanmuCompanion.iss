@@ -70,7 +70,7 @@ Name: "{group}\{#ProductName}"; Filename: "{app}\DanmuCompanion.exe"; WorkingDir
 Name: "{autodesktop}\{#ProductName}"; Filename: "{app}\DanmuCompanion.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\DanmuCompanion.exe"; Description: "启动爆米花弹幕伴侣"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\DanmuCompanion.exe"; Description: "启动爆米花弹幕伴侣"; Flags: nowait postinstall skipifsilent; Check: CompanionNotRunning
 
 [Code]
 #include "DestinationGuard.iss"

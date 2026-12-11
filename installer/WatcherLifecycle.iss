@@ -9,12 +9,14 @@ const
   WatcherImageName = 'WatcherProbe.exe';
   WatcherShortcutPath = '{tmp}\watcher-test.lnk';
   WatcherExecutable = '{tmp}\WatcherProbe.exe';
+  MainMutexName = 'Local\InnoWatcherLifecycleTest.Main';
 #else
 const
   WatcherMutexName = 'Local\BaomihuaDanmuCompanion.PlayerLaunch';
   WatcherImageName = 'DanmuCompanion.exe';
   WatcherShortcutPath = '{userstartup}\爆米花弹幕伴侣-随爆米花启动.lnk';
   WatcherExecutable = '{app}\DanmuCompanion.exe';
+  MainMutexName = 'Local\BaomihuaDanmuCompanion';
 #endif
 
 const
@@ -40,11 +42,26 @@ begin
   if Result then CloseHandle(Handle);
 end;
 
+function CompanionNotRunning: Boolean;
+var
+  Handle: LongWord;
+begin
+  Handle := OpenMutexW(SYNCHRONIZE, 0, MainMutexName);
+  Result := Handle = 0;
+  if Handle <> 0 then CloseHandle(Handle);
+end;
+
 function StopPlayerLaunchWatcher: String;
 var
   Attempt, ExitCode: Integer;
 begin
   Result := '';
+  if not CompanionNotRunning then
+  begin
+    WatcherWasRunning := False;
+    Result := '检测到伴侣主程序仍在运行，更新未开始。请先从托盘退出伴侣，然后重试。';
+    Exit;
+  end;
   if not PlayerLaunchMutexHeld then Exit;
   WatcherWasRunning := True;
   Log('Stopping the player-launch watcher before replacing application files.');
@@ -69,7 +86,7 @@ end;
 function RestartPlayerLaunchWatcher: Boolean;
 var
   Shortcut: String;
-  ExitCode: Integer;
+  ExitCode, Attempt: Integer;
 begin
   Result := False;
   if not WatcherWasRunning then Exit;
@@ -81,11 +98,22 @@ begin
     Exit;
   end;
   Shortcut := ExpandConstant(WatcherShortcutPath);
-  if FileExists(Shortcut) then
-    Result := ShellExec(Shortcut, '', '', 'open', SW_HIDE, ewNoWait, ExitCode)
-  else
-    Result := Exec(ExpandConstant(WatcherExecutable), '--watch-player',
-      ExpandConstant('{app}'), SW_HIDE, ewNoWait, ExitCode);
+  if not FileExists(Shortcut) then
+  begin
+    WatcherWasRunning := False;
+    Log('The player-launch startup shortcut is missing; the watcher cannot be restarted.');
+    Exit;
+  end;
+  Result := ShellExec('open', Shortcut, '', '', SW_HIDE, ewNoWait, ExitCode);
+  if Result then
+  begin
+    for Attempt := 1 to 15 do
+    begin
+      if PlayerLaunchMutexHeld then Break;
+      SleepMs(200);
+    end;
+    if not PlayerLaunchMutexHeld then Log('The restarted watcher has not acquired its mutex yet.');
+  end;
   WatcherRestarted := Result;
   if Result then Log('Restarted the player-launch watcher.')
   else Log('Could not restart the player-launch watcher.');

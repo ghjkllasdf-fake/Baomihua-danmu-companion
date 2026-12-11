@@ -19,7 +19,7 @@ test('actual Inno watcher lifecycle detects and releases the guardian mutex', as
       { cwd: root, windowsHide: true, encoding: 'utf8', timeout: 30000 });
     assert.equal(run.status, 1, 'InitializeSetup exits before installation; its report is the test result.');
     const cases = (await readFile(report, 'utf8')).trim().split(/\r?\n/);
-    assert.equal(cases.length, 4);
+    assert.equal(cases.length, 8);
     assert.ok(cases.every(line => line.endsWith('=pass')), cases.join('\n'));
   } finally { await rm(folder, { recursive: true, force: true }); }
 });
