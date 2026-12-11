@@ -1,16 +1,16 @@
-# 爆米花弹幕伴侣 0.2.7 includeAPI
+# 爆米花弹幕伴侣 0.2.7.1 includeAPI
 
 内置服务版会随伴侣自动启动本机弹幕服务，无需自己填写服务地址，也不用另装 Node、npm、.NET 或 PowerShell。请自行安装网易爆米花播放器并准备视频；搜索和获取弹幕仍需要联网。
 
 ## 安装和运行
 
-- **安装版**：运行 `DanmuCompanion-0.2.7-win-x64-includeAPI-setup.exe`，选择当前用户可写的本地专用文件夹。开始菜单条目为“爆米花弹幕伴侣 includeAPI”。
+- **安装版**：运行 `DanmuCompanion-0.2.7.1-win-x64-includeAPI-setup.exe`，选择当前用户可写的本地专用文件夹。开始菜单条目为“爆米花弹幕伴侣 includeAPI”。
 
 程序使用系统 WebView2 运行环境（最低 124）。缺少时安装版会联网安装。下载包大小不等于解压后的占用空间；实际占用以包内文件为准，系统共享组件和个人缓存另计。
 
 1. 打开伴侣，点击系统托盘图标展开面板，等待内置服务就绪。
 2. 在爆米花中播放视频，伴侣会尝试搜索并加载弹幕。
-3. 需要换源或选错分集时，点击面板底部的“手动搜索 / 换源”。
+3. 需要换源或选错分集时，点击面板底部的“手动搜索 / 换源”。分集列表会优先按标题识别集数；先导片、预告、采访等非正片不会顶替某一集。
 
 关闭面板只会将它收起，再次从托盘打开会回到主页；要完全退出，请在托盘菜单中选择退出。不要同时运行普通版与内置服务版，两版共享当前用户的显示设置。
 
@@ -44,4 +44,4 @@
 
 ## 第三方许可
 
-本版包含独立许可的上游 danmu_api、本机适配器和依赖。上游根 LICENSE 为 AGPL-3.0，包元数据另写 ISC；本项目按根许可证提供相应源码和修改补丁，不将它们重标为 MIT。详见包内 `THIRD-PARTY-NOTICES.md`、`licenses/` 和 `api/`。项目源码可从 [GitHub v0.2.7 源码归档](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.2.7.zip) 下载；上游提交、依赖源码与构建／替换说明见源码中的 `backend/CORRESPONDING-SOURCE.md`。
+本版包含独立许可的上游 danmu_api、本机适配器和依赖。上游根 LICENSE 为 AGPL-3.0，包元数据另写 ISC；本项目按根许可证提供相应源码和修改补丁，不将它们重标为 MIT。详见包内 `THIRD-PARTY-NOTICES.md`、`licenses/` 和 `api/`。项目源码可从 [GitHub v0.2.7.1 源码归档](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.2.7.1.zip) 下载；上游提交、依赖源码与构建／替换说明见源码中的 `backend/CORRESPONDING-SOURCE.md`。
