@@ -6,11 +6,13 @@ test.beforeEach(async ({ page }) => {
     const callbacks: ((event: { data: unknown }) => void)[] = [];
     const initial = { areaFraction: .5, fontSize: 28, scaleWithWindow: true, speedMultiplier: 1, opacity: .85, outlineWidth: 1, shadowStrength: .45, density: 60, rolling: true, top: true, bottom: true, dedupe: true, keywords: '', offsetMs: 0, enabled: true };
     let media = { title: '测试作品', episodeNumber: 1, syncMode: 'automatic', state: 'paused', positionMs: 10000 };
+    let episodes = [{ episodeId: 10, episodeNumber: 1 }, { episodeId: 20, episodeNumber: 2 }];
     let count = 0, hold = false, pending = '', sequence = 0;
     const emit = (data: unknown) => callbacks.forEach(callback => callback({ data }));
     const emitState = () => emit({ type: 'state', sequence: ++sequence, data: { player: { ...initialPlayer, ...media,
       sequence, mediaRevision: sequence, sampleMonotonicMs: 1000, positionResolutionMs: 200, source: 'fixture' }, commentCount: 0 } });
     window.addEventListener('fixture-media', event => { media = (event as CustomEvent<typeof media>).detail; emitState(); });
+    window.addEventListener('fixture-episodes', event => { episodes = (event as CustomEvent<typeof episodes>).detail; });
     window.addEventListener('fixture-hidden-switch', event => {
       media = { ...media, episodeNumber: (event as CustomEvent<number>).detail };
       sequence++; emitState();
@@ -28,7 +30,7 @@ test.beforeEach(async ({ page }) => {
         }
         const data = msg.type === 'hello' ? { protocolVersion: 1, capabilities: ['media-context-v1', 'api-persistence-v1'], apiBase: 'http://fixture.invalid/token', apiSaved: true, apiNotice: '', settings: initial, settingsRevision: 0, stateSequence: sequence }
           : msg.type === 'search' ? { animes: [{ animeId: 1, animeTitle: '匹配来源' }] }
-          : msg.type === 'episodes' ? { bangumi: { episodes: [{ episodeId: 10, episodeNumber: 1 }, { episodeId: 20, episodeNumber: 2 }] } }
+          : msg.type === 'episodes' ? { bangumi: { episodes } }
           : msg.type === 'comments' ? { count: 17 } : msg.type === 'save-api' ? { apiBase: msg.payload?.apiBase, saved: true } : initial;
         setTimeout(() => { emit({ type: 'response', id: msg.id, ok: true, data }); if (msg.type === 'hello') emitState(); }, 10);
       },
@@ -110,6 +112,20 @@ test('disabling follow preserves manual control and explains that a reload is ne
   await media(page, 2);
   await expect(page.locator('html')).toHaveAttribute('data-comments', '1');
   await expect(page.locator('.source-notice')).toContainText('自动跟随已关闭');
+});
+
+test('a provider entry before the first episode cannot stand in for episode 1', async ({ page }) => {
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-episodes', { detail: [
+    { episodeId: 11, episodeTitle: '先导片' },
+    { episodeId: 10, episodeNumber: 1, episodeTitle: '第1集' },
+    { episodeId: 20, episodeNumber: 2, episodeTitle: '第2集' },
+  ] })));
+  await page.getByRole('button', { name: '使用播放器片名', exact: false }).click();
+  await expect(page.getByLabel('当前分集')).toHaveValue('10');
+  await expect(page.locator('#episode option[value="11"]')).toHaveText('先导片');
+  await expect(page.locator('#episode option[value="10"]')).toHaveText('1. 第1集');
+  await page.getByRole('button', { name: '加载这一集的弹幕' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-comment-episode', '10');
 });
 
 test('a missing episode is not silently replaced by the first episode', async ({ page }) => {

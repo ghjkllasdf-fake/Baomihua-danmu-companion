@@ -33,6 +33,7 @@ internal static class DistributionTests
             }
             if(args.Length==1 && args[0]=="--player-privilege-tests"){PlayerPrivilegeTests.Run();return 0;}
             if(args.Length==1 && args[0]=="--native-startup-tests"){NativeStartupTests.Run();return 0;}
+            if(args.Length==1 && args[0]=="--episode-numbering-tests"){EpisodeNumberingTests.Run();return 0;}
             if(args.Length==1 && args[0]=="--automatic-match-tests"){AutomaticMatchTests.Run().GetAwaiter().GetResult();return 0;}
             if(args.Length==1 && args[0]=="--playback-rate-tests"){PlaybackRateTests.Run();ProbeTransportTests.Run("All").GetAwaiter().GetResult();return 0;}
             if(args.Length==1 && args[0]=="--media-session-isolation-tests"){MediaSessionIsolationTests.Run();return 0;}
@@ -116,6 +117,7 @@ internal static class DistributionTests
             ProbeTransportTests.Run("All").GetAwaiter().GetResult();
             NativeChildTests.Run().GetAwaiter().GetResult();
             ProbeSupervisorTests.Run(Environment.ProcessPath,"--fixture","unused").GetAwaiter().GetResult();
+            EpisodeNumberingTests.Run();
             AutomaticMatchTests.Run().GetAwaiter().GetResult();
             SeasonMatchTests.Run().GetAwaiter().GetResult();
             BmhSeriesSearchTests.Run().GetAwaiter().GetResult();
