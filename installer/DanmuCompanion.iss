@@ -70,13 +70,14 @@ Name: "{group}\{#ProductName}"; Filename: "{app}\DanmuCompanion.exe"; WorkingDir
 Name: "{autodesktop}\{#ProductName}"; Filename: "{app}\DanmuCompanion.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\DanmuCompanion.exe"; Description: "启动爆米花弹幕伴侣"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\DanmuCompanion.exe"; Description: "启动爆米花弹幕伴侣"; Flags: nowait postinstall skipifsilent; Check: CompanionNotRunning
 
 [Code]
 #include "DestinationGuard.iss"
 #include "WebView2Prerequisite.iss"
 #include PayloadFileList
 #include "StartupCleanup.iss"
+#include "WatcherLifecycle.iss"
 
 function DestinationProblem: String;
 var Registered: String; Incoming: TStringList;
@@ -109,10 +110,15 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var ExitCode: Integer; Started: Boolean;
 begin
   Result := DestinationProblem;
-  if (Result <> '') or HasSharedWebView2 then Exit;
-  ExtractTemporaryFile('MicrosoftEdgeWebview2Setup.exe');
-  Started := Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
-  Result := BrowserPrerequisiteResult(Started, ExitCode, HasSharedWebView2);
+  if Result <> '' then Exit;
+  if not HasSharedWebView2 then
+  begin
+    ExtractTemporaryFile('MicrosoftEdgeWebview2Setup.exe');
+    Started := Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
+    Result := BrowserPrerequisiteResult(Started, ExitCode, HasSharedWebView2);
+    if Result <> '' then Exit;
+  end;
+  Result := StopPlayerLaunchWatcher;
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
