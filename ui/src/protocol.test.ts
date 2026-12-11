@@ -46,6 +46,7 @@ describe('command contract boundary', () => {
     ['search', { ...api, expectedMediaRevision: 7 }, { animes: [{ animeId: 1, animeTitle: 'work' }], seasonRefined: true }],
     ['search', { ...api, apiBase: 'http://fixture.invalid/token%3F%23' }, { animes: [] }],
     ['episodes', api, { bangumi: { episodes: [{ episodeId: '10', episodeNumber: '1', episodeTitle: '' }] } }],
+    ['episodes', api, { bangumi: { episodes: [{ episodeId: '10' }] } }],
     ['comments', { ...api, expectedMediaRevision: 0 }, { count: 300000 }],
     ['manual-clock', { positionMs: 0, playing: false }, { positionMs: 0, playing: false }],
     ['cancel', {}, { cancelled: true }], ['close', {}, { closing: true }], ['hide', {}, { hidden: true }],

@@ -181,6 +181,23 @@ public static class AutomaticMatchTests
                 "Following episodes must keep the corrected numbering on the bound source.");
             Check(notices.Count==0,"Corrected episode numbering must not produce a failure notification.");
         }
-        Console.WriteLine("PASS: automatic first match, all-source largest-count selection, same-work binding, empty-episode fallback and rebinding, pilot-before-first-episode numbering, exact title, duplicate suppression, manual ownership, notifications, movie and late-result fencing.");
+        loaded.Clear();notices.Clear();
+        using(var matcher=new AutomaticMatcher((a,action,value,stop)=>Task.FromResult(action switch {
+            "search"=>Json("""{"animes":[{"animeId":"mixed","animeTitle":"混合作品(2025)源A"}]}"""),
+            "episodes"=>ApiClient.NormalizeResponse("episodes",Json("""
+                {"bangumi":{"episodes":[
+                  {"episodeId":"m1","episodeNumber":1,"episodeTitle":"第1集 启程"},
+                  {"episodeId":"m2","episodeNumber":2,"episodeTitle":"大婚"},
+                  {"episodeId":"m3","episodeNumber":3,"episodeTitle":"第3集 重逢"}]}}
+                """)),
+            _=>Json("""{"comments":[{"p":"1,1,16777215","m":"第二集弹幕"}]}""")
+        }),loaded.Add,_=>{},notices.Add))
+        {
+            matcher.Observe("http://fixture.invalid/token","混合作品",2,1);await matcher.Completion;
+            Check(loaded.Count==1 && loaded[0].EpisodeId=="m2",
+                "A creative-titled episode must keep its provider position when the other titles already align.");
+            Check(notices.Count==0,"An aligned provider list must not produce a failure notification.");
+        }
+        Console.WriteLine("PASS: automatic first match, all-source largest-count selection, same-work binding, empty-episode fallback and rebinding, pilot-before-first-episode numbering, aligned mixed-title numbering, exact title, duplicate suppression, manual ownership, notifications, movie and late-result fencing.");
     }
 }

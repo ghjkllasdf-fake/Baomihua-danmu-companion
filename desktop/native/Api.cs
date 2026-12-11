@@ -123,16 +123,26 @@ public sealed class ApiClient : IDisposable
     // Providers list non-episode material (先导片/预告/花絮) as ordinary entries and
     // the service numbers those lists by position, so entry 1 of a provider can be
     // material that is not episode 1. A title which names its own episode is the
-    // only per-entry evidence we can check: it outranks the provider position, and
-    // an entry whose title names no episode is extra material that must not stand
-    // in for one. Titles decide only for a single season, because a combined
-    // multi-season catalog needs its aggregate order for season-aware matching.
+    // only per-entry evidence we can check, and it outranks a position that extra
+    // material has shifted. Titles decide only when the positions are demonstrably
+    // shifted and the titles describe a single season: when every titled episode
+    // already sits at its own position, the provider order is intact and its
+    // declared numbers must be kept for real episodes with creative titles. A
+    // combined multi-season catalog keeps its aggregate order for season-aware
+    // matching.
     private static void NumberEpisodes(JsonArray episodes)
     {
         var entries=episodes.OfType<JsonObject>().ToArray();
         var identities=entries.Select(e=>SeriesIdentity.Parse(e["episodeTitle"]?.ToString()??"")).ToArray();
-        var numbered=identities.Where(e=>e.Episode>0).ToArray();
-        bool useTitles=numbered.Length>0 && numbered.Select(e=>e.Season).Distinct().Count()==1;
+        var seasons=new HashSet<int>();
+        bool titled=false,shifted=false;
+        for(int i=0;i<entries.Length;i++)
+        {
+            if(identities[i].Episode<=0)continue;
+            titled=true;seasons.Add(identities[i].Season);
+            if(identities[i].Episode!=i+1)shifted=true;
+        }
+        bool useTitles=titled && seasons.Count==1 && shifted;
         for(int i=0;i<entries.Length;i++)
         {
             if (useTitles)
