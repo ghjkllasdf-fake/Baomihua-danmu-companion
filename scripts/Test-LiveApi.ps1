@@ -2,7 +2,7 @@
 param([string]$Keyword='三体',[string]$TitlePattern='三体(2023)*tencent*')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
-Add-Type -Path @((Join-Path $root 'desktop\native\Core.cs'),(Join-Path $root 'desktop\native\Api.cs'))
+Add-Type -Path @((Join-Path $root 'desktop\native\Core.cs'),(Join-Path $root 'desktop\native\SeriesIdentity.cs'),(Join-Path $root 'desktop\native\Api.cs'))
 if([string]::IsNullOrWhiteSpace($env:DANMU_API_BASE)){throw 'Set DANMU_API_BASE for this opt-in live service test; no built-in service is provided.'}
 $client=[Popcorn.ApiClient]::new()
 $stop=[Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds(90))

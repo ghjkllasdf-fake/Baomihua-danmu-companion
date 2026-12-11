@@ -161,6 +161,43 @@ public static class AutomaticMatchTests
                 "After a fallback switch, subsequent episodes must keep the new bound source.");
             Check(notices.Count==0,"Comparing usable sources must remain quiet.");
         }
-        Console.WriteLine("PASS: automatic first match, all-source largest-count selection, same-work binding, empty-episode fallback and rebinding, exact title, duplicate suppression, manual ownership, notifications, movie and late-result fencing.");
+        loaded.Clear();notices.Clear();
+        using(var matcher=new AutomaticMatcher((a,action,value,stop)=>Task.FromResult(action switch {
+            "search"=>Json("""{"animes":[{"animeId":"tencent","animeTitle":"尚公主(2026)【电视剧】from tencent"}]}"""),
+            "episodes"=>ApiClient.NormalizeResponse("episodes",Json("""
+                {"bangumi":{"episodes":[
+                  {"episodeId":"pilot","episodeNumber":1,"episodeTitle":"【qq】 尚公主 先导片"},
+                  {"episodeId":"e1","episodeNumber":2,"episodeTitle":"【qq】 尚公主 第1集"},
+                  {"episodeId":"e2","episodeNumber":3,"episodeTitle":"【qq】 尚公主 第2集"}]}}
+                """)),
+            _=>Json("""{"comments":[{"p":"1,1,16777215","m":"第一集弹幕"}]}""")
+        }),loaded.Add,_=>{},notices.Add))
+        {
+            matcher.Observe("http://fixture.invalid/token","尚公主",1,1);await matcher.Completion;
+            Check(loaded.Count==1 && loaded[0].EpisodeId=="e1",
+                "A pilot listed before the first episode must not take episode 1's danmaku.");
+            matcher.Observe("http://fixture.invalid/token","尚公主",2,2);await matcher.Completion;
+            Check(loaded.Count==2 && loaded[^1].EpisodeId=="e2",
+                "Following episodes must keep the corrected numbering on the bound source.");
+            Check(notices.Count==0,"Corrected episode numbering must not produce a failure notification.");
+        }
+        loaded.Clear();notices.Clear();
+        using(var matcher=new AutomaticMatcher((a,action,value,stop)=>Task.FromResult(action switch {
+            "search"=>Json("""{"animes":[{"animeId":"mixed","animeTitle":"混合作品(2025)源A"}]}"""),
+            "episodes"=>ApiClient.NormalizeResponse("episodes",Json("""
+                {"bangumi":{"episodes":[
+                  {"episodeId":"m1","episodeNumber":1,"episodeTitle":"第1集 启程"},
+                  {"episodeId":"m2","episodeNumber":2,"episodeTitle":"大婚"},
+                  {"episodeId":"m3","episodeNumber":3,"episodeTitle":"第3集 重逢"}]}}
+                """)),
+            _=>Json("""{"comments":[{"p":"1,1,16777215","m":"第二集弹幕"}]}""")
+        }),loaded.Add,_=>{},notices.Add))
+        {
+            matcher.Observe("http://fixture.invalid/token","混合作品",2,1);await matcher.Completion;
+            Check(loaded.Count==1 && loaded[0].EpisodeId=="m2",
+                "A creative-titled episode must keep its provider position when the other titles already align.");
+            Check(notices.Count==0,"An aligned provider list must not produce a failure notification.");
+        }
+        Console.WriteLine("PASS: automatic first match, all-source largest-count selection, same-work binding, empty-episode fallback and rebinding, pilot-before-first-episode numbering, aligned mixed-title numbering, exact title, duplicate suppression, manual ownership, notifications, movie and late-result fencing.");
     }
 }

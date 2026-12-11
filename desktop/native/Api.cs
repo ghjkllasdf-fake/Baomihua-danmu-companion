@@ -111,11 +111,48 @@ public sealed class ApiClient : IDisposable
             {
                 string title=item["episodeTitle"] is JsonValue titleValue && titleValue.TryGetValue<string>(out var text) ? text : "";
                 string number=ScalarId(item["episodeNumber"]);
-                safe.Add(new JsonObject { ["episodeId"]=id,["episodeTitle"]=title.Length>500 ? title[..500] : title,["episodeNumber"]=number.Length>0 ? number : (safe.Count+1).ToString(CultureInfo.InvariantCulture) });
+                var episode=new JsonObject { ["episodeId"]=id,["episodeTitle"]=title.Length>500 ? title[..500] : title };
+                if (number.Length>0) episode["episodeNumber"]=number;
+                safe.Add(episode);
             }
         }
         if (source.Count>0 && safe.Count==0) throw new InvalidOperationException("服务列表没有可识别的有效条目。");
+        if (action=="episodes") NumberEpisodes(safe);
         return action=="search" ? new JsonObject { ["animes"]=safe } : new JsonObject { ["bangumi"]=new JsonObject { ["episodes"]=safe } };
+    }
+    // Providers list non-episode material (先导片/预告/花絮) as ordinary entries and
+    // the service numbers those lists by position, so entry 1 of a provider can be
+    // material that is not episode 1. A title which names its own episode is the
+    // only per-entry evidence we can check, and it outranks a position that extra
+    // material has shifted. Titles decide only when the positions are demonstrably
+    // shifted and the titles describe a single season: when every titled episode
+    // already sits at its own position, the provider order is intact and its
+    // declared numbers must be kept for real episodes with creative titles. A
+    // combined multi-season catalog keeps its aggregate order for season-aware
+    // matching.
+    private static void NumberEpisodes(JsonArray episodes)
+    {
+        var entries=episodes.OfType<JsonObject>().ToArray();
+        var identities=entries.Select(e=>SeriesIdentity.Parse(e["episodeTitle"]?.ToString()??"")).ToArray();
+        var seasons=new HashSet<int>();
+        bool titled=false,shifted=false;
+        for(int i=0;i<entries.Length;i++)
+        {
+            if(identities[i].Episode<=0)continue;
+            titled=true;seasons.Add(identities[i].Season);
+            if(identities[i].Episode!=i+1)shifted=true;
+        }
+        bool useTitles=titled && seasons.Count==1 && shifted;
+        for(int i=0;i<entries.Length;i++)
+        {
+            if (useTitles)
+            {
+                if (identities[i].Episode>0) entries[i]["episodeNumber"]=identities[i].Episode.ToString(CultureInfo.InvariantCulture);
+                else entries[i].Remove("episodeNumber");
+            }
+            else if (string.IsNullOrEmpty(entries[i]["episodeNumber"]?.ToString()))
+                entries[i]["episodeNumber"]=(i+1).ToString(CultureInfo.InvariantCulture);
+        }
     }
     private static string ScalarId(JsonNode value)
     {

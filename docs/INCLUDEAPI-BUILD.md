@@ -1,6 +1,6 @@
 # Building includeAPI
 
-This guide covers the `0.2.7` stable version.
+This guide covers the `0.2.7.1` stable version.
 
 includeAPI is one of the two Windows x64 installers, alongside the standard
 edition. Runtime behavior
@@ -98,7 +98,7 @@ These build commands do not push, merge, tag or publish. Publication requires
 separate user authorization after final-byte, real-source and license checks.
 Use a draft Release, verify uploaded assets by downloaded bytes, then publish
 with the concise version title and only the user-visible update points in the
-release body. Mark `-beta.N` versions as prereleases and `0.2.7` as stable.
+release body. Mark `-beta.N` versions as prereleases and `0.2.7.1` as stable.
 Publish the two EXE installers. Put installation, upgrade, source-link,
 known-issue and SHA-256 details in `CHANGELOG.md` and `SHA256SUMS.txt`, not in
 the public release body. Do not rewrite old assets or tags except for an

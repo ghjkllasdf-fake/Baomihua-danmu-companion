@@ -1,7 +1,7 @@
 #requires -Version 7.6
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
-Add-Type -Path @((Join-Path $root 'desktop\native\Core.cs'),(Join-Path $root 'desktop\native\Api.cs'))
+Add-Type -Path @((Join-Path $root 'desktop\native\Core.cs'),(Join-Path $root 'desktop\native\SeriesIdentity.cs'),(Join-Path $root 'desktop\native\Api.cs'))
 $legacyFixture=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Test-ApiRequest.ps1'))
 $fixture=[regex]::Match($legacyFixture,"(?s)Add-Type -TypeDefinition @'\r?\n(.*?)\r?\n'@")
 if(-not $fixture.Success){ throw 'Fixture unavailable.' }

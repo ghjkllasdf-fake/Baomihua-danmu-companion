@@ -6,11 +6,11 @@
 
 本项目不提供电影、电视剧或播放器；获取弹幕需要联网。
 
-**[下载 0.2.7 正式版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/tag/v0.2.7)** · [更新记录](CHANGELOG.md) · [遇到问题](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/issues)
+**[下载 0.2.7.1 正式版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/tag/v0.2.7.1)** · [更新记录](CHANGELOG.md) · [遇到问题](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/issues)
 
 ## 它能做什么
 
-- **自动找弹幕**：尝试识别片名和集数，同一部剧换集时优先使用之前选择的来源；找错时可以手动搜索或换源。
+- **自动找弹幕**：尝试识别片名和集数，同一部剧换集时优先使用之前选择的来源；先导片、预告等非正片不会顶替某一集。找错时可以手动搜索或换源。
 - **跟随视频播放**：响应播放、暂停和进度跳转。弹幕只显示在视频窗口上；视频被遮挡或最小化时，弹幕也会被遮挡或隐藏。
 - **边看边调整**：设置弹幕区域、字号、速度、透明度、描边、阴影、密度和类型，也能屏蔽关键词、合并重复弹幕或微调时间。
 - **轻量面板**：程序驻留系统托盘，支持四种外观、开机启动、随爆米花启动和新版提醒。
@@ -29,8 +29,8 @@
 
 | 版本 | 适合谁 | 安装版 |
 |---|---|---|
-| **内置服务版（includeAPI）** | 不想自己准备弹幕服务；推荐第一次使用 | [下载安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.7/DanmuCompanion-0.2.7-win-x64-includeAPI-setup.exe) |
-| **普通版** | 已有兼容的弹幕服务地址 | [下载安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.7/DanmuCompanion-0.2.7-win-x64-setup.exe) |
+| **内置服务版（includeAPI）** | 不想自己准备弹幕服务；推荐第一次使用 | [下载安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.7.1/DanmuCompanion-0.2.7.1-win-x64-includeAPI-setup.exe) |
+| **普通版** | 已有兼容的弹幕服务地址 | [下载安装版](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/releases/download/v0.2.7.1/DanmuCompanion-0.2.7.1-win-x64-setup.exe) |
 
 
 - **安装版**：运行安装包，按提示完成安装，再从开始菜单打开伴侣。
@@ -86,6 +86,7 @@
 | 找不到伴侣窗口 | 点击系统托盘图标，或展开任务栏的隐藏图标。 |
 | 播放器里没有快捷按钮 | 部分播放器布局无法识别，改用托盘面板即可；不影响弹幕本身。 |
 | 一直等待播放或没有弹幕 | 确认视频已打开、弹幕开关已开启；稍等片刻，或使用“手动搜索 / 换源”。 |
+| 弹幕和画面对不上集 | 先核对来源和分集；含先导片、采访等非正片的来源会按分集标题选择正片，仍不对时可手动换源或调整时间偏移。 |
 | 弹幕与视频时间不一致 | 先核对作品和分集，再在“更多设置”中调整时间偏移。部分情况下首次同步需要等待，倍速变化也可能不会立即生效。 |
 | 提示播放器以管理员身份运行 | 保存并退出播放器，再以普通方式打开；从托盘退出并重启伴侣。不要将程序设置为永久管理员运行。 |
 | 字幕菜单无响应 | 可先退出外部自动化或调试工具，再重启播放器。这不是对问题原因的确定结论。 |
@@ -97,6 +98,6 @@
 
 显示设置和普通版保存的服务地址保存在当前 Windows 用户的数据目录。搜索和弹幕请求会发送给你配置的服务，或内置服务版启用的弹幕来源；请使用可信服务。为识别季数，伴侣可能读取播放器已有的首页和最近观看缓存，但不会修改缓存或上传缓存及文件路径。
 
-项目原创客户端采用 [MIT 许可](LICENSE)。内置服务包含独立许可的上游程序及依赖；项目源码可从 [v0.2.7 源码归档](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.2.7.zip) 下载，上游提交、依赖源码与构建说明见 [对应源码说明](backend/CORRESPONDING-SOURCE.md)。详见 [第三方说明](docs/THIRD-PARTY-NOTICES.md) 和 [开发构建](docs/DEVELOPMENT.md)。
+项目原创客户端采用 [MIT 许可](LICENSE)。内置服务包含独立许可的上游程序及依赖；项目源码可从 [v0.2.7.1 源码归档](https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.2.7.1.zip) 下载，上游提交、依赖源码与构建说明见 [对应源码说明](backend/CORRESPONDING-SOURCE.md)。详见 [第三方说明](docs/THIRD-PARTY-NOTICES.md) 和 [开发构建](docs/DEVELOPMENT.md)。
 
 本项目与网易爆米花、弹弹play及相关弹幕服务没有官方隶属关系。

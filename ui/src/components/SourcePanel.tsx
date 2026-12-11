@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { request } from '../bridge';
+import { defaultEpisode, episodeLabel, isPlayerEpisode, pickEpisode } from '../episode-picker';
 import type { PlayerObservation } from '../player-observation';
 import type { Anime, Episode } from '../protocol';
 import type { AutomaticMatchStatus } from '../automatic-match';
@@ -41,7 +42,7 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
       setNotice('播放器已切换作品，请重新匹配弹幕来源。'); return;
     }
     if (!followPlayer) { setNotice(hadMedia ? '播放器已换集，自动跟随已关闭，请手动选择并加载。' : '播放器信息已恢复，自动跟随已关闭，请手动选择并加载。'); return; }
-    const chosen = episodes.find(e => Number(e.episodeNumber) === player.episodeNumber);
+    const chosen = pickEpisode(episodes, player.episodeNumber);
     if (chosen) { setEpisodeId(String(chosen.episodeId)); void loadComments(String(chosen.episodeId)); }
     else { setEpisodeId(''); setNotice('当前来源没有这一集，请选择其他来源。'); }
   }, [identityEpoch, followPlayer]);
@@ -51,7 +52,7 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
     try {
       const result = await request('comments', { apiBase: base, value: id, expectedMediaRevision: player.mediaRevision, sourceTitle: results.find(anime => String(anime.animeId) === animeId)?.animeTitle || '手动选择的来源' });
       if (!isCurrent(current, media)) return;
-      boundTitle.current = !seasonRefined.current && searchedTitle.current === player.title.trim() && episodes.some(e => String(e.episodeId) === id && Number(e.episodeNumber) === player.episodeNumber) ? player.title.trim() : '';
+      boundTitle.current = !seasonRefined.current && searchedTitle.current === player.title.trim() && episodes.some(e => String(e.episodeId) === id && isPlayerEpisode(e, player.episodeNumber)) ? player.title.trim() : '';
       onLoaded(result.count); setNotice(result.count ? player.title ? `已载入 ${result.count.toLocaleString()} 条弹幕，请留意播放器同步状态。` : `已下载 ${result.count.toLocaleString()} 条弹幕。打开视频后，请核对分集并重新载入。` : '这个来源没有弹幕，可切换其他版本。');
     } catch (e) { if (isCurrent(current, media)) setError(e instanceof Error ? e.message : '加载失败。'); }
     finally { if (isCurrent(current, media)) setBusy(''); }
@@ -65,8 +66,8 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
       if (!isCurrent(current, media)) return;
       const list = result.bangumi?.episodes ?? []; setEpisodes(list);
       const matchesPlayer = Boolean(player.title) && searchedTitle.current === player.title.trim() && (player.episodeNumber ?? 0) > 0;
-      const matching = matchesPlayer ? list.filter(e => Number(e.episodeNumber) === player.episodeNumber) : [];
-      const chosen = seasonRefined.current && matching.length !== 1 ? undefined : matchesPlayer ? matching[0] : list[0];
+      const matching = matchesPlayer ? list.filter(e => isPlayerEpisode(e, player.episodeNumber)) : [];
+      const chosen = seasonRefined.current && matching.length !== 1 ? undefined : matchesPlayer ? matching[0] : defaultEpisode(list);
       setEpisodeId(chosen ? String(chosen.episodeId) : '');
       setNotice(matchesPlayer && list.length && !matching.length ? `当前来源没有第 ${player.episodeNumber} 集，请换源或手动选择。` : list.length ? `找到 ${list.length} 个分集，请选择当前播放的一集。` : '该来源没有可用分集。');
     } catch (e) { if (isCurrent(current, media)) setError(e instanceof Error ? e.message : '读取失败。'); }
@@ -106,7 +107,7 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
       </button>)}</div>
       {results.length > 0 && <button className="secondary full" disabled={!animeId || Boolean(busy)} onClick={() => void loadEpisodes(animeId)}>载入分集 <span>→</span></button>}
     </div>
-    {episodes.length > 0 && <div className="episodes"><label htmlFor="episode">当前分集</label><select id="episode" value={episodeId} onChange={e => setEpisodeId(e.target.value)}><option value="" disabled>请选择当前播放分集</option>{episodes.map((e, i) => <option key={e.episodeId} value={String(e.episodeId)}>{e.episodeNumber ?? i + 1}. {e.episodeTitle ?? '未命名'}</option>)}</select><button className="primary full" disabled={!episodeId || Boolean(busy)} onClick={() => void loadComments(episodeId)}>加载这一集的弹幕</button></div>}
+    {episodes.length > 0 && <div className="episodes"><label htmlFor="episode">当前分集</label><select id="episode" value={episodeId} onChange={e => setEpisodeId(e.target.value)}><option value="" disabled>请选择当前播放分集</option>{episodes.map(e => <option key={e.episodeId} value={String(e.episodeId)}>{episodeLabel(e)}</option>)}</select><button className="primary full" disabled={!episodeId || Boolean(busy)} onClick={() => void loadComments(episodeId)}>加载这一集的弹幕</button></div>}
     {!automaticMatching && <label className="toggle-row"><span>跟随播放器换集<small>载入匹配分集后，沿用同一来源</small></span><input type="checkbox" role="switch" checked={followPlayer} onChange={e => setFollowPlayer(e.target.checked)} /></label>}
     <p className={`source-notice ${error || automaticStatus?.state === 'failed' ? 'error' : ''}`} role={error ? 'alert' : 'status'}>{error || busy || (automaticStatus?.state !== 'manual' ? automaticStatus?.message : '') || notice}{!error && !busy && automaticStatus?.state === 'loaded' && automaticStatus.sourceTitle && <small>来源：{automaticStatus.sourceTitle}</small>}</p>
     {busy && <button className="text-button" onClick={() => { version.current++; setBusy(''); setNotice('已取消当前请求。'); void request('cancel').catch(e => setError(e.message)); }}>取消当前请求</button>}

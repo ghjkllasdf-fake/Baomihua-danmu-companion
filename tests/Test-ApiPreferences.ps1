@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 Add-Type -AssemblyName System.Security.Cryptography.ProtectedData
-Add-Type -Path @((Join-Path $root 'desktop/native/Core.cs'),(Join-Path $root 'desktop/native/Api.cs'),(Join-Path $root 'desktop/native/ApiPreferences.cs')) -ReferencedAssemblies (@(Get-ChildItem (Join-Path $PSHOME 'ref') -Filter '*.dll'|ForEach-Object FullName)+(Join-Path $PSHOME 'System.Security.Cryptography.ProtectedData.dll'))
+Add-Type -Path @((Join-Path $root 'desktop/native/Core.cs'),(Join-Path $root 'desktop/native/SeriesIdentity.cs'),(Join-Path $root 'desktop/native/Api.cs'),(Join-Path $root 'desktop/native/ApiPreferences.cs')) -ReferencedAssemblies (@(Get-ChildItem (Join-Path $PSHOME 'ref') -Filter '*.dll'|ForEach-Object FullName)+(Join-Path $PSHOME 'System.Security.Cryptography.ProtectedData.dll'))
 function Assert($condition,[string]$message){if(-not $condition){throw $message}}
 $folder=Join-Path $root ('.cache/api-store-test-'+[Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($folder)
