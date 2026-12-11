@@ -1,7 +1,7 @@
 # Corresponding source for includeAPI
 
 The public source download for this release is the GitHub tag archive at
-`https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.2.7.1.zip`.
+`https://github.com/ghjkllasdf-fake/Baomihua-danmu-companion/archive/refs/tags/v0.2.7.2.zip`.
 It contains the project source, adapter, patches and build controls. The
 unchanged upstream is huangxd-/danmu_api commit
 74bb105bdefd9a36693ee5e6776dbefdae59d5ed; the modified worker is produced by
