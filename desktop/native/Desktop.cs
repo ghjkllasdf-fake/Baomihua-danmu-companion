@@ -38,7 +38,7 @@ public sealed class DesktopWindow : Form
     public AppearanceSnapshot Appearance=>new(appearanceSettings.Skin,appearanceSettings.ReduceTransparency,appearanceRevision,backdrop,appearanceNotice);
     private string savedApiBase="",apiNotice="";
     private CancellationTokenSource pending = new();
-    private int revision;
+    private int revision,manualCommentRevision=-1;
     private long documentEpoch,stateSequence,mediaRevision,settingsRevision;
     private long presentationTicket,manualNoticeTicket,matchOperation=-1;
     private string apiBase;
@@ -250,7 +250,11 @@ public sealed class DesktopWindow : Form
         sample=probe.Latest; double now=Monotonic.Now;
         bool changed=mediaEpoch.Observe(sample,now);
         if(!changed && commentSourceAutomaticFollow && !mediaEpoch.AllowsAutomaticSource(commentSourceTitle))
-        {mediaEpoch.Separate();changed=true;}
+        {
+            if(manualCommentRevision==revision)
+            {CommentCount=0;commentSourceTitle="";commentSourceAutomaticFollow=false;CommentsLoaded?.Invoke(Array.Empty<Comment>());}
+            else {mediaEpoch.Separate();changed=true;}
+        }
         string media=mediaEpoch.Key;
         if (changed)
         {
@@ -427,6 +431,7 @@ public sealed class DesktopWindow : Form
         long epoch=documentEpoch;
         string id="", type="", commandCode="command-failed";
         long requestNoticeTicket=0;
+        int manualRequestRevision=-1;
         bool settingsCommitted=false,appearanceCommitted=false;
         try
         {
@@ -590,17 +595,13 @@ public sealed class DesktopWindow : Form
                     throw new InvalidOperationException("播放器已切换，请核对分集并重新加载弹幕。");
                 }
                 CheckAutomaticSource();
-                if(type=="comments" && !automaticFollow && commentSourceAutomaticFollow)
-                {
-                    // A user replacement takes ownership before asynchronous loading begins.
-                    CommentCount=0;commentSourceTitle="";commentSourceAutomaticFollow=false;CommentsLoaded?.Invoke(Array.Empty<Comment>());
-                }
                 automaticMatcher?.Suspend();
                 requestNoticeTicket=++presentationTicket;
                 manualNoticeTicket=requestNoticeTicket;
                 overlay.SetStatus(requestNoticeTicket,type=="search" ? "matching" : "loading",type=="search" ? "搜索弹幕源" : "已发现弹幕，进行装载");
                 apiBase=requestedBase;
                 pending.Cancel(); pending.Dispose(); pending=new(); int current=++revision;
+                if(type=="comments" && !automaticFollow)manualRequestRevision=manualCommentRevision=current;
                 var stop=pending.Token;
                 var window=playerSearch && value==sample.Title && SeriesIdentity.Parse(sample.Title).Season==0 ? sample.Window : null;
                 System.Text.Json.Nodes.JsonObject body=null;
@@ -650,6 +651,7 @@ public sealed class DesktopWindow : Form
             string code=type=="update-settings" ? settingsCommitted ? "settings-outcome-unknown" : "settings-not-applied" : type=="set-appearance" ? appearanceCommitted ? "appearance-outcome-unknown" : "appearance-not-applied" : commandCode;
             Send(new { type="response", id, ok=false, error, code });
         }
+        finally {if(manualRequestRevision>=0 && manualCommentRevision==manualRequestRevision)manualCommentRevision=-1;}
     }
 
     private void CheckPlayerSearch(int current,VideoWindow window)
