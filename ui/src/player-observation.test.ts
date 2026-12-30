@@ -42,6 +42,12 @@ describe('UI-local media identity observations', () => {
     expect(next.identityEpoch).toBe(known.identityEpoch + 1);
     expect(next.bindingEpoch).toBe(known.bindingEpoch + 1);
   });
+  it('does not treat an empty work name as a season refinement', () => {
+    const known = observePlayer(initialPlayback, { ...first, title: ' 第1季', mediaRevision: 4 });
+    const next = observePlayer(known, { ...first, title: '', mediaRevision: 4 });
+    expect(next.identityEpoch).toBe(known.identityEpoch + 1);
+    expect(next.bindingEpoch).toBe(known.bindingEpoch + 1);
+  });
   it('invalidates an in-flight request but preserves same-work follow eligibility on episode changes', () => {
     const previous = observePlayer(initialPlayback, first);
     const next = observePlayer(previous, { ...first, episodeNumber: 2, mediaRevision: 1 });

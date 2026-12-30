@@ -3,10 +3,11 @@ import { emptyPlayer, type Player } from './model';
 export interface PlayerObservation { player: Player; identityEpoch: number; bindingEpoch: number }
 export const initialPlayback: PlayerObservation = { player: emptyPlayer, identityEpoch: 0, bindingEpoch: 0 };
 
-function seasonMetadataOnly(left: string, right: string): boolean {
+export function seasonMetadataOnly(left: string, right: string): boolean {
   const suffix = / 第[1-9]\d{0,2}季$/u;
   const leftHasSeason = suffix.test(left), rightHasSeason = suffix.test(right);
-  return leftHasSeason !== rightHasSeason && left.replace(suffix, '') === right.replace(suffix, '');
+  const leftBase = left.replace(suffix, ''), rightBase = right.replace(suffix, '');
+  return Boolean(leftBase.trim()) && leftHasSeason !== rightHasSeason && leftBase === rightBase;
 }
 
 // Advance at message receipt, not in an effect: a render may skip intermediate identities.
