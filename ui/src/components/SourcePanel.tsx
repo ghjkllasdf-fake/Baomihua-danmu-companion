@@ -29,7 +29,7 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
         if (searchedTitle.current === previousTitle) searchedTitle.current = nextTitle;
         if (boundTitle.current === previousTitle) {
           const source = results.find(anime => String(anime.animeId) === animeId);
-          if (source && sourceMatchesKnownSeason(source.animeTitle, nextTitle)) boundTitle.current = nextTitle;
+          if (source && sourceMatchesKnownSeason(source.animeTitle, playback.knownSeason)) boundTitle.current = nextTitle;
           else { boundTitle.current = ''; if (source) setNotice('播放器季数与当前弹幕来源不一致，请核对来源。'); }
         }
       }
@@ -66,9 +66,9 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
       const source = results.find(anime => String(anime.animeId) === animeId);
       const result = await request('comments', { apiBase: base, value: id, expectedMediaRevision: player.mediaRevision, sourceTitle: source?.animeTitle || '手动选择的来源' });
       if (!isCurrent(current, media)) return;
-      const latest = getPlayback().player, title = latest.title.trim(), episode = latest.episodeNumber ?? player.episodeNumber;
+      const currentPlayback = getPlayback(), latest = currentPlayback.player, title = latest.title.trim(), episode = latest.episodeNumber ?? player.episodeNumber;
       const matchesSearch = searchedTitle.current === title || seasonMetadataOnly(searchedTitle.current, title);
-      const seasonMatches = source ? sourceMatchesKnownSeason(source.animeTitle, title) : false;
+      const seasonMatches = source ? sourceMatchesKnownSeason(source.animeTitle, currentPlayback.knownSeason) : false;
       boundTitle.current = !seasonRefined.current && title && matchesSearch && seasonMatches && episodes.some(e => String(e.episodeId) === id && isPlayerEpisode(e, episode)) ? title : '';
       onLoaded(result.count); setNotice(source && !seasonMatches ? '播放器季数与当前弹幕来源不一致，请核对来源。' : result.count ? title ? `已载入 ${result.count.toLocaleString()} 条弹幕，请留意播放器同步状态。` : `已下载 ${result.count.toLocaleString()} 条弹幕。打开视频后，请核对分集并重新载入。` : '这个来源没有弹幕，可切换其他版本。');
     } catch (e) { if (isCurrent(current, media)) setError(e instanceof Error ? e.message : '加载失败。'); }

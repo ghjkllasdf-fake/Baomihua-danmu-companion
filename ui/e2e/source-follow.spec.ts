@@ -125,6 +125,43 @@ test('a source explicitly marked as another season is never bound when the seaso
   await expect(page.locator('html')).toHaveAttribute('data-comments', '1');
 });
 
+test('a known conflicting source cannot rebind while the player season is temporarily unavailable', async ({ page }) => {
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('fixture-sources', { detail: [{ animeId: 1, animeTitle: '测试作品 第二季' }] }));
+    window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品 第1季' } }));
+  });
+  await expect(page.locator('.playback-title')).toContainText('测试作品 第1季');
+  await page.getByRole('button', { name: '使用播放器片名', exact: false }).click();
+  await page.getByRole('button', { name: '加载这一集的弹幕' }).click();
+  await expect(page.getByText('17 条弹幕已准备')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品' } })));
+  await expect(page.locator('.playback-title strong')).toHaveText('测试作品');
+  await page.getByRole('button', { name: '加载这一集的弹幕' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '2');
+  await media(page, 2, '测试作品');
+  await expect(page.locator('.source-notice')).toContainText('播放器已切换');
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '2');
+});
+
+test('a conflicting request finishing during missing season metadata cannot bind the source', async ({ page }) => {
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('fixture-sources', { detail: [{ animeId: 1, animeTitle: '测试作品 第二季' }] }));
+    window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品 第1季' } }));
+  });
+  await expect(page.locator('.playback-title')).toContainText('测试作品 第1季');
+  await page.getByRole('button', { name: '使用播放器片名', exact: false }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-hold')));
+  await page.getByRole('button', { name: '加载这一集的弹幕' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '1');
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品' } })));
+  await expect(page.locator('.playback-title strong')).toHaveText('测试作品');
+  await page.evaluate(() => { window.dispatchEvent(new Event('fixture-unhold')); window.dispatchEvent(new Event('fixture-finish')); });
+  await expect(page.getByText('999 条弹幕已准备')).toBeVisible();
+  await media(page, 2, '测试作品');
+  await expect(page.locator('.source-notice')).toContainText('播放器已切换');
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '1');
+});
+
 test('a manual search for another work never becomes bound through season refinement', async ({ page }) => {
   await page.getByLabel('正在看什么？').fill('另一个作品');
   await page.getByRole('button', { name: '搜索弹幕来源' }).click();

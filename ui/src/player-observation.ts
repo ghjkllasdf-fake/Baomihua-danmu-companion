@@ -1,7 +1,8 @@
 import { emptyPlayer, type Player } from './model';
+import { canonicalPlayerSeason } from './season-identity';
 
-export interface PlayerObservation { player: Player; identityEpoch: number; bindingEpoch: number }
-export const initialPlayback: PlayerObservation = { player: emptyPlayer, identityEpoch: 0, bindingEpoch: 0 };
+export interface PlayerObservation { player: Player; identityEpoch: number; bindingEpoch: number; knownSeason: number | null }
+export const initialPlayback: PlayerObservation = { player: emptyPlayer, identityEpoch: 0, bindingEpoch: 0, knownSeason: null };
 
 export function seasonMetadataOnly(left: string, right: string): boolean {
   const suffix = / 第[1-9]\d{0,2}季$/u;
@@ -14,14 +15,18 @@ export function seasonMetadataOnly(left: string, right: string): boolean {
 export function observePlayer(previous: PlayerObservation, player: Player): PlayerObservation {
   const revisionChanged = player.mediaRevision !== previous.player.mediaRevision;
   const sameMedia = player.mediaRevision > 0 && !revisionChanged;
-  const titleChanged = player.title !== previous.player.title && !(sameMedia && seasonMetadataOnly(player.title, previous.player.title));
+  const currentSeason = canonicalPlayerSeason(player.title);
+  const conflictingSeason = sameMedia && previous.knownSeason !== null && currentSeason !== null && previous.knownSeason !== currentSeason;
+  const titleChanged = player.title !== previous.player.title && !(sameMedia && !conflictingSeason && seasonMetadataOnly(player.title, previous.player.title));
   const missingEpisode = sameMedia && (player.episodeNumber === null || previous.player.episodeNumber === null);
   const episodeChanged = Boolean(player.title) && player.episodeNumber !== previous.player.episodeNumber && !missingEpisode;
+  const identityChanged = titleChanged || episodeChanged || revisionChanged;
   // Only an adjacent same-work episode is safe to follow across a native revision change.
   const continuityLost = (episodeChanged || revisionChanged) && !(episodeChanged && player.mediaRevision === previous.player.mediaRevision + 1);
   return {
     player,
-    identityEpoch: previous.identityEpoch + Number(titleChanged || episodeChanged || revisionChanged),
+    identityEpoch: previous.identityEpoch + Number(identityChanged),
     bindingEpoch: previous.bindingEpoch + Number(titleChanged || continuityLost),
+    knownSeason: identityChanged ? currentSeason : currentSeason ?? previous.knownSeason,
   };
 }

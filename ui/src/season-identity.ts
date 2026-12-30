@@ -14,12 +14,15 @@ function seasonNumber(text: string): number | null {
   return value > 0 && value <= 999 ? value : null;
 }
 
+export function canonicalPlayerSeason(playerTitle: string): number | null {
+  const player = / 第([1-9]\d{0,2})季$/u.exec(playerTitle);
+  return player ? Number(player[1]) : null;
+}
+
 // An explicit conflict forbids automatic following; a user-bound source without
 // a season marker remains usable because the user already selected its episode.
-export function sourceMatchesKnownSeason(sourceTitle: string, playerTitle: string): boolean {
-  const player = / 第([1-9]\d{0,2})季$/u.exec(playerTitle);
-  if (!player) return true;
-  const expected = Number(player[1]);
+export function sourceMatchesKnownSeason(sourceTitle: string, expected: number | null): boolean {
+  if (expected === null) return true;
   const source = sourceTitle.normalize('NFKC');
   const pattern = /第\s*([0-9零〇一二两三四五六七八九十百]+)\s*季|(?<![A-Za-z0-9])Season[ ._-]*(\d{1,3})(?![A-Za-z0-9])|(?<![A-Za-z0-9])S(\d{1,3})(?:[ ._-]*E\d{1,4}|(?![A-Za-z0-9]))/giu;
   const seasons = [...source.matchAll(pattern)].map(match => seasonNumber(match[1] || match[2] || match[3]));
