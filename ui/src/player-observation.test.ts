@@ -16,6 +16,32 @@ describe('UI-local media identity observations', () => {
     expect(next.bindingEpoch).toBe(previous.bindingEpoch);
     expect(next.player.positionMs).toBe(20000);
   });
+  it('keeps a manual source when the same media gains or loses a canonical season suffix', () => {
+    const firstEpisode = { ...first, title: '庆余年', episodeNumber: 2, mediaRevision: 4 };
+    const known = observePlayer(initialPlayback, firstEpisode);
+    const refined = observePlayer(known, { ...firstEpisode, title: '庆余年 第1季' });
+    const unavailable = observePlayer(refined, firstEpisode);
+    expect(refined.identityEpoch).toBe(known.identityEpoch);
+    expect(refined.bindingEpoch).toBe(known.bindingEpoch);
+    expect(unavailable.identityEpoch).toBe(known.identityEpoch);
+    expect(unavailable.bindingEpoch).toBe(known.bindingEpoch);
+  });
+  it('keeps a manual source when the episode number is briefly unavailable on the same media revision', () => {
+    const firstEpisode = { ...first, episodeNumber: 2, mediaRevision: 4 };
+    const known = observePlayer(initialPlayback, firstEpisode);
+    const unavailable = observePlayer(known, { ...firstEpisode, episodeNumber: null });
+    const returned = observePlayer(unavailable, firstEpisode);
+    expect(unavailable.identityEpoch).toBe(known.identityEpoch);
+    expect(unavailable.bindingEpoch).toBe(known.bindingEpoch);
+    expect(returned.identityEpoch).toBe(known.identityEpoch);
+    expect(returned.bindingEpoch).toBe(known.bindingEpoch);
+  });
+  it('still fences a conflicting known season on the same revision', () => {
+    const known = observePlayer(initialPlayback, { ...first, title: '庆余年 第1季', mediaRevision: 4 });
+    const next = observePlayer(known, { ...first, title: '庆余年 第2季', mediaRevision: 4 });
+    expect(next.identityEpoch).toBe(known.identityEpoch + 1);
+    expect(next.bindingEpoch).toBe(known.bindingEpoch + 1);
+  });
   it('invalidates an in-flight request but preserves same-work follow eligibility on episode changes', () => {
     const previous = observePlayer(initialPlayback, first);
     const next = observePlayer(previous, { ...first, episodeNumber: 2, mediaRevision: 1 });

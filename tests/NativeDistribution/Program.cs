@@ -38,6 +38,7 @@ internal static class DistributionTests
             if(args.Length==1 && args[0]=="--playback-rate-tests"){PlaybackRateTests.Run();ProbeTransportTests.Run("All").GetAwaiter().GetResult();return 0;}
             if(args.Length==1 && args[0]=="--media-session-isolation-tests"){MediaSessionIsolationTests.Run();return 0;}
             if(args.Length==1 && args[0]=="--media-timeline-tests"){MediaTimelineTests.Run();return 0;}
+            if(args.Length==1 && args[0]=="--media-epoch-tests"){MediaEpochTests.Run();return 0;}
             if(args.Length==1 && args[0]=="--probe-process-tests"){NativeChildTests.Run().GetAwaiter().GetResult();return 0;}
             if(args.Length==1 && args[0]=="--fixed-comment-tests"){FixedCommentTests.Run();return 0;}
             if(args.Length==1 && args[0]=="--tray-view-tests"){TrayViewRuntimeTests.Run();return 0;}

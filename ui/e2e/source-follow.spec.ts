@@ -5,13 +5,17 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(initialPlayer => {
     const callbacks: ((event: { data: unknown }) => void)[] = [];
     const initial = { areaFraction: .5, fontSize: 28, scaleWithWindow: true, speedMultiplier: 1, opacity: .85, outlineWidth: 1, shadowStrength: .45, density: 60, rolling: true, top: true, bottom: true, dedupe: true, keywords: '', offsetMs: 0, enabled: true };
-    let media = { title: '测试作品', episodeNumber: 1, syncMode: 'automatic', state: 'paused', positionMs: 10000 };
+    let media: { title: string; episodeNumber: number | null; syncMode: string; state: string; positionMs: number } = { title: '测试作品', episodeNumber: 1, syncMode: 'automatic', state: 'paused', positionMs: 10000 };
     let episodes = [{ episodeId: 10, episodeNumber: 1 }, { episodeId: 20, episodeNumber: 2 }];
-    let count = 0, hold = false, pending = '', sequence = 0;
+    let count = 0, hold = false, pending = '', sequence = 0, mediaRevision = 0, loadedCount = 0;
     const emit = (data: unknown) => callbacks.forEach(callback => callback({ data }));
-    const emitState = () => emit({ type: 'state', sequence: ++sequence, data: { player: { ...initialPlayer, ...media,
-      sequence, mediaRevision: sequence, sampleMonotonicMs: 1000, positionResolutionMs: 200, source: 'fixture' }, commentCount: 0 } });
+    const emitState = (sameMedia = false) => {
+      sequence++; if (!sameMedia) mediaRevision = sequence;
+      emit({ type: 'state', sequence, data: { player: { ...initialPlayer, ...media,
+        sequence, mediaRevision, sampleMonotonicMs: 1000, positionResolutionMs: 200, source: 'fixture' }, commentCount: sameMedia ? loadedCount : 0 } });
+    };
     window.addEventListener('fixture-media', event => { media = (event as CustomEvent<typeof media>).detail; emitState(); });
+    window.addEventListener('fixture-metadata', event => { media = { ...media, ...(event as CustomEvent<Partial<typeof media>>).detail }; emitState(true); });
     window.addEventListener('fixture-episodes', event => { episodes = (event as CustomEvent<typeof episodes>).detail; });
     window.addEventListener('fixture-hidden-switch', event => {
       media = { ...media, episodeNumber: (event as CustomEvent<number>).detail };
@@ -27,6 +31,7 @@ test.beforeEach(async ({ page }) => {
           document.documentElement.dataset.commentEpisode = msg.payload?.value;
           document.documentElement.dataset.commentRevision = String(msg.payload?.expectedMediaRevision);
           if (hold) { pending = msg.id; return; }
+          loadedCount = 17;
         }
         const data = msg.type === 'hello' ? { protocolVersion: 1, capabilities: ['media-context-v1', 'api-persistence-v1'], apiBase: 'http://fixture.invalid/token', apiSaved: true, apiNotice: '', settings: initial, settingsRevision: 0, stateSequence: sequence }
           : msg.type === 'search' ? { animes: [{ animeId: 1, animeTitle: '匹配来源' }] }
@@ -49,6 +54,19 @@ async function selectAndLoad(page: Page) {
 async function media(page: Page, episodeNumber: number, title = '测试作品') {
   await page.evaluate(({ episodeNumber, title }) => window.dispatchEvent(new CustomEvent('fixture-media', { detail: { title, episodeNumber, syncMode: 'automatic', state: 'paused', positionMs: 10000 } })), { episodeNumber, title });
 }
+
+test('season metadata and a briefly missing episode preserve the manual source for the same revision', async ({ page }) => {
+  await selectAndLoad(page);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品 第1季', episodeNumber: null } })));
+  await expect(page.locator('.playback-title')).toContainText('测试作品 第1季');
+  await expect(page.getByRole('button', { name: '匹配来源', exact: true })).toBeVisible();
+  await expect(page.getByLabel('当前分集')).toHaveValue('10');
+  await expect(page.getByText('17 条弹幕已准备')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品', episodeNumber: 1 } })));
+  await expect(page.getByRole('button', { name: '匹配来源', exact: true })).toBeVisible();
+  await expect(page.getByLabel('当前分集')).toHaveValue('10');
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '1');
+});
 
 test('unbound source results cannot outlive a different media identity, but a new manual correction remains possible', async ({ page }) => {
   await page.getByRole('button', { name: '使用播放器片名', exact: false }).click();

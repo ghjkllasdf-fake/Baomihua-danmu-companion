@@ -52,7 +52,7 @@ public sealed class DesktopWindow : Form
     private readonly OverlayHost overlay;
     private readonly SyncClock sync=new();
     private PlayerSample sample;
-    private string lastMedia="";
+    private readonly MediaEpoch mediaEpoch=new();
     private string commentSourceTitle="";
     private readonly string browserData;
     private bool initialized,openRequested,exitRequested;
@@ -247,19 +247,15 @@ public sealed class DesktopWindow : Form
     private void UpdatePlayer()
     {
         sample=probe.Latest; double now=Monotonic.Now;
-        string media=sample.Title.Length>0 ? sample.Title+"#"+sample.EpisodeNumber : lastMedia;
-        if(sample.Title.Length>0 && sample.DurationMs is double duration && duration>0)
-            media+="@"+Math.Round(duration/1000);
-        if(sample.Title.Length>0 && sample.EpisodeNumber>0 && sample.Window!=null)
-            media+="\n"+sample.Window.Title;
-        if (sample.Title.Length>0 && lastMedia!=media)
+        bool changed=mediaEpoch.Observe(sample,now);
+        string media=mediaEpoch.Key;
+        if (changed)
         {
             mediaRevision++;
             overlay.SetStatus(++presentationTicket,"waiting","");
             sync.BeginMediaEpoch(now);
             pending.Cancel(); revision++; CommentCount=0; commentSourceTitle=""; overlay.SetComments(Array.Empty<Comment>());
         }
-        if (sample.Title.Length>0) lastMedia=media;
         bool identified=sample.Window!=null && !string.IsNullOrWhiteSpace(sample.Title);
         sync.Observe(identified ? sample.PositionMs : null,identified ? sample.Playing : null,sample.StampMs,now,media,sample.PositionResolutionMs,identified ? sample.PlaybackRate : null,sample.PlaybackBlocked); sync.Tick(now);
         var video=identified ? sample.Window : null;

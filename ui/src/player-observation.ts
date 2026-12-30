@@ -3,11 +3,19 @@ import { emptyPlayer, type Player } from './model';
 export interface PlayerObservation { player: Player; identityEpoch: number; bindingEpoch: number }
 export const initialPlayback: PlayerObservation = { player: emptyPlayer, identityEpoch: 0, bindingEpoch: 0 };
 
+function seasonMetadataOnly(left: string, right: string): boolean {
+  const suffix = / 第[1-9]\d{0,2}季$/u;
+  const leftHasSeason = suffix.test(left), rightHasSeason = suffix.test(right);
+  return leftHasSeason !== rightHasSeason && left.replace(suffix, '') === right.replace(suffix, '');
+}
+
 // Advance at message receipt, not in an effect: a render may skip intermediate identities.
 export function observePlayer(previous: PlayerObservation, player: Player): PlayerObservation {
-  const titleChanged = player.title !== previous.player.title;
-  const episodeChanged = Boolean(player.title) && player.episodeNumber !== previous.player.episodeNumber;
   const revisionChanged = player.mediaRevision !== previous.player.mediaRevision;
+  const sameMedia = player.mediaRevision > 0 && !revisionChanged;
+  const titleChanged = player.title !== previous.player.title && !(sameMedia && seasonMetadataOnly(player.title, previous.player.title));
+  const missingEpisode = sameMedia && (player.episodeNumber === null || previous.player.episodeNumber === null);
+  const episodeChanged = Boolean(player.title) && player.episodeNumber !== previous.player.episodeNumber && !missingEpisode;
   // Only an adjacent same-work episode is safe to follow across a native revision change.
   const continuityLost = (episodeChanged || revisionChanged) && !(episodeChanged && player.mediaRevision === previous.player.mediaRevision + 1);
   return {
