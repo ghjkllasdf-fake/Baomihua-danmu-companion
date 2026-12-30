@@ -28,11 +28,12 @@ test.beforeEach(async ({ page }) => {
     window.addEventListener('fixture-finish', () => { emit({ type: 'response', id: pending, ok: true, data: { count: 999 } }); });
     Object.defineProperty(window, 'chrome', { configurable: true, value: { webview: {
       addEventListener: (_: string, callback: (event: { data: unknown }) => void) => callbacks.push(callback),
-      postMessage: (msg: { id: string; type: string; payload?: { value?: string; apiBase?: string; expectedMediaRevision?: number } }) => {
+      postMessage: (msg: { id: string; type: string; payload?: { value?: string; apiBase?: string; expectedMediaRevision?: number; automaticFollow?: true } }) => {
         if (msg.type === 'comments') {
           document.documentElement.dataset.comments = String(++count);
           document.documentElement.dataset.commentEpisode = msg.payload?.value;
           document.documentElement.dataset.commentRevision = String(msg.payload?.expectedMediaRevision);
+          document.documentElement.dataset.automaticFollow = String(msg.payload?.automaticFollow === true);
           if (hold) { pending = msg.id; return; }
           loadedCount = 17;
         }
@@ -53,6 +54,7 @@ async function selectAndLoad(page: Page) {
   await page.getByRole('button', { name: '使用播放器片名', exact: false }).click();
   await page.getByRole('button', { name: '加载这一集的弹幕' }).click();
   await expect(page.getByText('17 条弹幕已准备')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-automatic-follow', 'false');
 }
 async function media(page: Page, episodeNumber: number, title = '测试作品') {
   await page.evaluate(({ episodeNumber, title }) => window.dispatchEvent(new CustomEvent('fixture-media', { detail: { title, episodeNumber, syncMode: 'automatic', state: 'paused', positionMs: 10000 } })), { episodeNumber, title });
@@ -337,6 +339,7 @@ test('a same-work episode change automatically loads the matching bound episode'
   await expect(page.getByLabel('当前分集')).toHaveValue('20');
   await expect(page.locator('html')).toHaveAttribute('data-comments', '2');
   await expect(page.locator('html')).toHaveAttribute('data-comment-episode', '20');
+  await expect(page.locator('html')).toHaveAttribute('data-automatic-follow', 'true');
   await expect(page.locator('html')).toHaveAttribute('data-comment-revision', '2');
   await expect(page.locator('.mini-footer')).toContainText('17 条弹幕已准备');
 });

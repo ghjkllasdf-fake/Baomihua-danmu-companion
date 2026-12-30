@@ -24,7 +24,7 @@ export function canonicalPlayerSeason(playerTitle: string): number | null {
 export function sourceMatchesKnownSeason(sourceTitle: string, expected: number | null): boolean {
   if (expected === null) return true;
   const source = sourceTitle.normalize('NFKC');
-  const pattern = /第\s*([0-9零〇一二两三四五六七八九十百]+)\s*季|(?<![A-Za-z0-9])Season[ ._-]*(\d{1,3})(?![A-Za-z0-9])|(?<![A-Za-z0-9])S(\d{1,3})(?:[ ._-]*E\d{1,4}|(?![A-Za-z0-9]))/giu;
-  const seasons = [...source.matchAll(pattern)].map(match => seasonNumber(match[1] || match[2] || match[3]));
+  const pattern = /第\s*([0-9零〇一二两三四五六七八九十百]+)\s*季|(?<![A-Za-z0-9])Season[ ._-]*(\d{1,3})(?![A-Za-z0-9])|(?<![A-Za-z0-9])S(\d{1,3})(?:[ ._-]*E\d{1,4}|(?![A-Za-z0-9]))|(?<!\d)(\d{1,2})x\d{1,4}(?!\d)/giu;
+  const seasons = [...source.matchAll(pattern)].map(match => seasonNumber(match[1] || match[2] || match[3] || match[4]));
   return seasons.every(season => season !== null && season === expected);
 }

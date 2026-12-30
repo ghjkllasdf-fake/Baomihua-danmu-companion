@@ -35,6 +35,10 @@ internal static class SeriesIdentityTests
         Check(SeriesIdentity.Parse("示例剧 S00E02").Title!="示例剧","Special-season markers must not be erased into an ordinary first-season identity.");
         Check(SeriesIdentity.Parse("示例剧 第二季").SearchQueries().SequenceEqual(new[]{"示例剧 第2季","示例剧"}),"Season queries must retain the base-title fallback.");
         Check(SeriesIdentity.Parse("示例剧(2019) 第2季").SearchQueries().SequenceEqual(new[]{"示例剧 第2季","示例剧"}),"A series' original year must not hide a later-season search result.");
+        Check(SeriesIdentity.SourceMatchesSeason("示例剧 第一季",1) && SeriesIdentity.SourceMatchesSeason("示例剧 S01E04",1) &&
+            SeriesIdentity.SourceMatchesSeason("无季标识",1),"Matching or unmarked user-selected sources may follow.");
+        Check(!SeriesIdentity.SourceMatchesSeason("示例剧 第二季",1) && !SeriesIdentity.SourceMatchesSeason("示例剧 2x04",1) &&
+            !SeriesIdentity.SourceMatchesSeason("示例剧 第一季 第二季",1),"Conflicting or ambiguous explicit seasons must not auto-follow.");
         var current=SeriesIdentity.Parse("示例剧 第2集 测试分集标题");
         LibrarySeasonText[] context={
             new("","示例剧 第 2 季"),new("","示例剧 - S02E02 - 测试文件.mkv"),

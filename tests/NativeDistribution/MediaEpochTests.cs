@@ -49,6 +49,19 @@ internal static class MediaEpochTests
         Check(Observe(differentWork,Sample("庆余年 第1季",1,2700000,"庆余年 第1集 开始",1000)),"Different-work fixture must start.");
         Check(Observe(differentWork,Sample("另一作品",2,2700000,"另一作品 第2集 继续",1200)),"A different work must start another epoch.");
         Check(!Observe(differentWork,Sample("另一作品 第2季",2,2700000,"另一作品 第2集 继续",1800)),"Season evidence must not carry across different works.");
+        var admission=new MediaEpoch();
+        Check(Observe(admission,Sample("测试作品 第1季",1,600000,"测试作品 第1集 开始",1000)),"Automatic admission fixture must start.");
+        Check(Observe(admission,Sample("测试作品",2,600000,"测试作品 第2集 继续",1200)),"Next-episode admission fixture must advance.");
+        Check(!admission.AllowsAutomaticSource("测试作品 第二季") && admission.AllowsAutomaticSource("测试作品 第一季") &&
+            admission.AllowsAutomaticSource("用户选定但无季标识"),"Previous confirmed season must fence automatic follow, without forbidding unmarked user-selected sources.");
+        var lateAdmission=new MediaEpoch();
+        Check(Observe(lateAdmission,Sample("另一作品",2,600000,"另一作品 第2集 继续",1000)),"Late admission fixture must start.");
+        Check(lateAdmission.AllowsAutomaticSource("另一作品 第二季"),"Unknown season must not invent a conflict.");
+        Check(!Observe(lateAdmission,Sample("另一作品 第1季",2,600000,"另一作品 第2集 继续",1200)) &&
+            !lateAdmission.AllowsAutomaticSource("另一作品 第二季"),"Late season evidence must invalidate a conflicting automatic source.");
+        string beforeSeparation=lateAdmission.Key;lateAdmission.Separate();
+        Check(lateAdmission.Key!=beforeSeparation && !Observe(lateAdmission,Sample("另一作品 第1季",2,600000,"另一作品 第2集 继续",1400)),
+            "Separating a conflicting automatic source must change the clock key only once.");
 
         var captionEpoch=new MediaEpoch();
         var a=Sample("庆余年",2,2784760,"庆余年 第2集 第一段",1000);

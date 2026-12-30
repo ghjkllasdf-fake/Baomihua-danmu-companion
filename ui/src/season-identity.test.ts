@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { sourceMatchesKnownSeason } from './season-identity';
 
 describe('manual source season continuity', () => {
-  it.each(['测试作品 第一季', '测试作品 第1季', '测试作品 Season 1', '测试作品 S01', '测试作品 S01E04', '没有季数的手动来源'])(
+  it.each(['测试作品 第一季', '测试作品 第1季', '测试作品 Season 1', '测试作品 S01', '测试作品 S01E04', '测试作品 1x04', '没有季数的手动来源'])(
     'accepts a user-selected source compatible with the known season: %s', source => {
       expect(sourceMatchesKnownSeason(source, 1)).toBe(true);
     },
   );
-  it.each(['测试作品 第二季', '测试作品 第2季', '测试作品 Season 2', '测试作品 S02', '测试作品 S02E04', '测试作品 第1季 第2季'])(
+  it.each(['测试作品 第二季', '测试作品 第2季', '测试作品 Season 2', '测试作品 S02', '测试作品 S02E04', '测试作品 2x04', '测试作品 第1季 第2季'])(
     'rejects an explicit conflicting season: %s', source => {
       expect(sourceMatchesKnownSeason(source, 1)).toBe(false);
     },

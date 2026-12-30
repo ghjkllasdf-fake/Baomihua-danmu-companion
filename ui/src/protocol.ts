@@ -29,7 +29,7 @@ export interface Commands {
   'set-player-launch': Command<{ enabled: boolean }, { enabled: boolean }>;
   search: Command<ApiPayload & { expectedMediaRevision?: number }, { animes: Anime[]; seasonRefined?: true }>;
   episodes: Command<ApiPayload, { bangumi: { episodes: Episode[] } }>;
-  comments: Command<ApiPayload & { expectedMediaRevision: number; sourceTitle?: string }, { count: number }>;
+  comments: Command<ApiPayload & { expectedMediaRevision: number; sourceTitle?: string; automaticFollow?: true }, { count: number }>;
   'manual-clock': Command<Clock, Clock>;
   cancel: Command<never, { cancelled: true }>;
   close: Command<never, { closing: true }>;
@@ -63,9 +63,10 @@ export function validPayload(type: CommandType, value: unknown): boolean {
     case 'save-api': return keys(value, ['apiBase']) && (value.apiBase === '' || validPayload('configure-api', value));
     case 'search': case 'episodes': case 'comments': {
       const playerSearch = type === 'search' && Object.hasOwn(value, 'expectedMediaRevision');
-      const expected = type === 'comments' ? ['apiBase', 'value', 'expectedMediaRevision', ...(Object.hasOwn(value, 'sourceTitle') ? ['sourceTitle'] : [])] : ['apiBase', 'value', ...(playerSearch ? ['expectedMediaRevision'] : [])];
+      const expected = type === 'comments' ? ['apiBase', 'value', 'expectedMediaRevision', ...(Object.hasOwn(value, 'sourceTitle') ? ['sourceTitle'] : []), ...(Object.hasOwn(value, 'automaticFollow') ? ['automaticFollow'] : [])] : ['apiBase', 'value', ...(playerSearch ? ['expectedMediaRevision'] : [])];
       if (!keys(value, expected) || !text(value.value, 500) || !text(value.apiBase, 2048)) return false;
       if (type === 'comments' && Object.hasOwn(value, 'sourceTitle') && (typeof value.sourceTitle !== 'string' || value.sourceTitle.length > 500)) return false;
+      if (type === 'comments' && Object.hasOwn(value, 'automaticFollow') && (value.automaticFollow !== true || !text(value.sourceTitle, 500))) return false;
       try {
         const url = new URL(String(value.apiBase));
         if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.href.includes('?') || url.href.includes('#')) return false;

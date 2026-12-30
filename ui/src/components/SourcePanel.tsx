@@ -79,7 +79,7 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
     }
     const current = ++version.current, media = identityEpoch; setBusy('正在下载弹幕…'); setError('');
     try {
-      const result = await request('comments', { apiBase: base, value: id, expectedMediaRevision: player.mediaRevision, sourceTitle: source?.animeTitle || '手动选择的来源' });
+      const result = await request('comments', { apiBase: base, value: id, expectedMediaRevision: player.mediaRevision, sourceTitle: source?.animeTitle || '手动选择的来源', ...(automatic ? { automaticFollow: true as const } : {}) });
       if (!isCurrent(current, media)) return;
       const currentPlayback = getPlayback(), latest = currentPlayback.player, title = latest.title.trim(), episode = latest.episodeNumber ?? player.episodeNumber;
       const matchesSearch = searchedTitle.current === title || seasonMetadataOnly(searchedTitle.current, title);
