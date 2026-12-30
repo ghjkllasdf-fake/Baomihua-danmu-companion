@@ -92,6 +92,16 @@ test('a bound source survives temporary loss of the refined season before the ne
   await expect(page.locator('html')).toHaveAttribute('data-comment-episode', '20');
 });
 
+test('a compatible source follows when the next episode arrives without the prior season suffix', async ({ page }) => {
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-sources', { detail: [{ animeId: 1, animeTitle: '测试作品 第一季' }] })));
+  await selectAndLoad(page);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品 第1季' } })));
+  await expect(page.locator('.playback-title')).toContainText('测试作品 第1季');
+  await media(page, 2, '测试作品');
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '2');
+  await expect(page.locator('html')).toHaveAttribute('data-comment-episode', '20');
+});
+
 test('a real season change never follows the previously bound source', async ({ page }) => {
   await selectAndLoad(page);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品 第1季' } })));
@@ -158,6 +168,62 @@ test('a conflicting request finishing during missing season metadata cannot bind
   await page.evaluate(() => { window.dispatchEvent(new Event('fixture-unhold')); window.dispatchEvent(new Event('fixture-finish')); });
   await expect(page.getByText('999 条弹幕已准备')).toBeVisible();
   await media(page, 2, '测试作品');
+  await expect(page.locator('.source-notice')).toContainText('播放器已切换');
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '1');
+});
+
+test('a same-turn season refinement and loss revokes a conflicting bound source', async ({ page }) => {
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-sources', { detail: [{ animeId: 1, animeTitle: '测试作品 第二季' }] })));
+  await page.getByRole('button', { name: '使用播放器片名', exact: false }).click();
+  await page.getByRole('button', { name: '加载这一集的弹幕' }).click();
+  await expect(page.getByText('17 条弹幕已准备')).toBeVisible();
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品 第1季' } }));
+    window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品' } }));
+  });
+  await expect(page.locator('.source-notice')).toContainText('季数与当前弹幕来源不一致');
+  await media(page, 2, '测试作品');
+  await expect(page.locator('.source-notice')).toContainText('播放器已切换');
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '1');
+});
+
+test('a conflicting source cannot follow when refinement and next episode arrive in one turn', async ({ page }) => {
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-sources', { detail: [{ animeId: 1, animeTitle: '测试作品 第二季' }] })));
+  await page.getByRole('button', { name: '使用播放器片名', exact: false }).click();
+  await page.getByRole('button', { name: '加载这一集的弹幕' }).click();
+  await expect(page.getByText('17 条弹幕已准备')).toBeVisible();
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品 第1季' } }));
+    window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品' } }));
+    window.dispatchEvent(new CustomEvent('fixture-media', { detail: { title: '测试作品', episodeNumber: 2, syncMode: 'automatic', state: 'paused', positionMs: 10000 } }));
+  });
+  await expect(page.locator('.source-notice')).toContainText('播放器已切换');
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '1');
+});
+
+test('a compatible source still follows when refinement and next episode arrive in one turn', async ({ page }) => {
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-sources', { detail: [{ animeId: 1, animeTitle: '测试作品 第一季' }] })));
+  await page.getByRole('button', { name: '使用播放器片名', exact: false }).click();
+  await page.getByRole('button', { name: '加载这一集的弹幕' }).click();
+  await expect(page.getByText('17 条弹幕已准备')).toBeVisible();
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品 第1季' } }));
+    window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品' } }));
+    window.dispatchEvent(new CustomEvent('fixture-media', { detail: { title: '测试作品', episodeNumber: 2, syncMode: 'automatic', state: 'paused', positionMs: 10000 } }));
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '2');
+  await expect(page.locator('html')).toHaveAttribute('data-comment-episode', '20');
+});
+
+test('multiple episode identities in one turn do not reuse a source across an unobserved switch', async ({ page }) => {
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-episodes', { detail: [
+    { episodeId: 10, episodeNumber: 1 }, { episodeId: 20, episodeNumber: 2 }, { episodeId: 30, episodeNumber: 3 },
+  ] })));
+  await selectAndLoad(page);
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent('fixture-media', { detail: { title: '测试作品', episodeNumber: 2, syncMode: 'automatic', state: 'paused', positionMs: 10000 } }));
+    window.dispatchEvent(new CustomEvent('fixture-media', { detail: { title: '测试作品', episodeNumber: 3, syncMode: 'automatic', state: 'paused', positionMs: 10000 } }));
+  });
   await expect(page.locator('.source-notice')).toContainText('播放器已切换');
   await expect(page.locator('html')).toHaveAttribute('data-comments', '1');
 });

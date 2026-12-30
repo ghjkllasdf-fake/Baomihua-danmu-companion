@@ -6,8 +6,8 @@ describe('UI-local media identity observations', () => {
   const first = { ...emptyPlayer, title: 'work A', episodeNumber: 1 };
   it('records first recognition without mutating earlier observations', () => {
     const next = observePlayer(initialPlayback, first);
-    expect(next).toEqual({ player: first, identityEpoch: 1, bindingEpoch: 1, knownSeason: null });
-    expect(initialPlayback).toEqual({ player: emptyPlayer, identityEpoch: 0, bindingEpoch: 0, knownSeason: null });
+    expect(next).toEqual({ player: first, identityEpoch: 1, bindingEpoch: 1, knownSeason: null, previousBindingSeason: null });
+    expect(initialPlayback).toEqual({ player: emptyPlayer, identityEpoch: 0, bindingEpoch: 0, knownSeason: null, previousBindingSeason: null });
   });
   it('does not invalidate a source for ordinary timing, pause or window updates', () => {
     const previous = observePlayer(initialPlayback, first);
@@ -57,12 +57,28 @@ describe('UI-local media identity observations', () => {
     expect(missing.identityEpoch).toBe(known.identityEpoch);
     const nextEpisode = observePlayer(missing, { ...firstEpisode, title: '测试作品', episodeNumber: 2, mediaRevision: 5 });
     expect(nextEpisode.knownSeason).toBeNull();
+    expect(nextEpisode.previousBindingSeason).toBe(1);
+    const laterSeason = observePlayer(nextEpisode, { ...firstEpisode, title: '测试作品 第2季', episodeNumber: 2, mediaRevision: 5 });
+    expect(laterSeason.bindingEpoch).toBe(nextEpisode.bindingEpoch + 1);
+    expect(laterSeason.knownSeason).toBe(2);
     const otherWork = observePlayer(missing, { ...firstEpisode, title: '另一个作品', mediaRevision: 5 });
     expect(otherWork.knownSeason).toBeNull();
+    expect(otherWork.previousBindingSeason).toBeNull();
     const conflicting = observePlayer(missing, { ...firstEpisode, title: '测试作品 第2季' });
     expect(conflicting.identityEpoch).toBe(missing.identityEpoch + 1);
     expect(conflicting.bindingEpoch).toBe(missing.bindingEpoch + 1);
     expect(conflicting.knownSeason).toBe(2);
+  });
+  it('keeps an adjacent episode binding when only the season suffix becomes unavailable', () => {
+    const firstEpisode = { ...first, title: '测试作品 第1季', episodeNumber: 1, mediaRevision: 4 };
+    const known = observePlayer(initialPlayback, firstEpisode);
+    const next = observePlayer(known, { ...firstEpisode, title: '测试作品', episodeNumber: 2, mediaRevision: 5 });
+    expect(next.identityEpoch).toBe(known.identityEpoch + 1);
+    expect(next.bindingEpoch).toBe(known.bindingEpoch);
+    expect(next.knownSeason).toBeNull();
+    expect(next.previousBindingSeason).toBe(1);
+    const differentSeason = observePlayer(known, { ...firstEpisode, title: '测试作品 第2季', episodeNumber: 2, mediaRevision: 5 });
+    expect(differentSeason.bindingEpoch).toBe(known.bindingEpoch + 1);
   });
   it('invalidates an in-flight request but preserves same-work follow eligibility on episode changes', () => {
     const previous = observePlayer(initialPlayback, first);

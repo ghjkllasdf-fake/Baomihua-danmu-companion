@@ -25,10 +25,14 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
   useEffect(() => {
     if (identityEpoch === observedMedia.current.identityEpoch) {
       const previousTitle = observedMedia.current.player.title.trim(), nextTitle = player.title.trim();
+      const source = results.find(anime => String(anime.animeId) === animeId);
+      if (boundTitle.current && (!source || !sourceMatchesKnownSeason(source.animeTitle, playback.knownSeason))) {
+        boundTitle.current = '';
+        if (source) setNotice('播放器季数与当前弹幕来源不一致，请核对来源。');
+      }
       if (player.mediaRevision > 0 && player.mediaRevision === observedMedia.current.player.mediaRevision && seasonMetadataOnly(previousTitle, nextTitle)) {
         if (searchedTitle.current === previousTitle) searchedTitle.current = nextTitle;
         if (boundTitle.current === previousTitle) {
-          const source = results.find(anime => String(anime.animeId) === animeId);
           if (source && sourceMatchesKnownSeason(source.animeTitle, playback.knownSeason)) boundTitle.current = nextTitle;
           else { boundTitle.current = ''; if (source) setNotice('播放器季数与当前弹幕来源不一致，请核对来源。'); }
         }
@@ -38,7 +42,11 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
     }
     const hadMedia = Boolean(observedMedia.current.player.title.trim());
     const previousTitle = observedMedia.current.player.title.trim();
-    const changedContext = playback.bindingEpoch !== observedMedia.current.bindingEpoch || previousTitle !== player.title.trim();
+    const nextTitle = player.title.trim();
+    const changedContext = playback.bindingEpoch !== observedMedia.current.bindingEpoch || identityEpoch !== observedMedia.current.identityEpoch + 1 ||
+      (previousTitle !== nextTitle && !seasonMetadataOnly(previousTitle, nextTitle));
+    const source = results.find(anime => String(anime.animeId) === animeId);
+    if (boundTitle.current && (!source || !sourceMatchesKnownSeason(source.animeTitle, playback.previousBindingSeason))) boundTitle.current = '';
     observedMedia.current = playback;
     version.current++; setBusy(''); setError('');
     if (changedContext || seasonRefined.current) {
@@ -48,17 +56,18 @@ export function SourcePanel({ apiBase, connected, playback, getPlayback, onLoade
       setNotice(player.title ? '播放器已切换作品或重新识别，请重新匹配弹幕来源。' : '播放器信息暂不可用，请在恢复后重新选择来源。');
       return;
     }
+    if (searchedTitle.current === previousTitle && seasonMetadataOnly(previousTitle, nextTitle)) searchedTitle.current = nextTitle;
     if (!player.title) { setNotice('播放器信息暂不可用，请在恢复后核对分集；也可手动选择来源。'); return; }
     if (!boundTitle.current) { setNotice(hadMedia ? '播放器已切换，原弹幕已清除，请重新选择并加载。' : '已识别播放器，请核对当前分集并加载弹幕；先前下载不会自动沿用。'); return; }
     if (boundTitle.current !== player.title.trim()) {
-      boundTitle.current = ''; setEpisodes([]); setEpisodeId('');
-      setNotice('播放器已切换作品，请重新匹配弹幕来源。'); return;
+      if (seasonMetadataOnly(boundTitle.current, nextTitle)) boundTitle.current = nextTitle;
+      else { boundTitle.current = ''; setEpisodes([]); setEpisodeId(''); setNotice('播放器已切换作品，请重新匹配弹幕来源。'); return; }
     }
     if (!followPlayer) { setNotice(hadMedia ? '播放器已换集，自动跟随已关闭，请手动选择并加载。' : '播放器信息已恢复，自动跟随已关闭，请手动选择并加载。'); return; }
     const chosen = pickEpisode(episodes, player.episodeNumber);
     if (chosen) { setEpisodeId(String(chosen.episodeId)); void loadComments(String(chosen.episodeId)); }
     else { setEpisodeId(''); setNotice('当前来源没有这一集，请选择其他来源。'); }
-  }, [identityEpoch, followPlayer, player.title, player.episodeNumber, player.mediaRevision, results, animeId]);
+  }, [identityEpoch, followPlayer, player.title, player.episodeNumber, player.mediaRevision, playback.knownSeason, results, animeId]);
   async function loadComments(id: string) {
     if (identityEpoch !== getPlayback().identityEpoch) return;
     const current = ++version.current, media = identityEpoch; setBusy('正在下载弹幕…'); setError('');

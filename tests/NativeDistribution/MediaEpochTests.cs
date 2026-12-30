@@ -36,6 +36,19 @@ internal static class MediaEpochTests
         var seasonEpoch=new MediaEpoch();
         Check(Observe(seasonEpoch,Sample("庆余年 第1季",3,2700000,"庆余年 第3集 范闲遇鸡腿少女",1000)),"Season fixture must start.");
         Check(Observe(seasonEpoch,Sample("庆余年 第2季",3,2700000,"庆余年 第3集 范闲遇鸡腿少女",1200)),"A known different season must start another epoch.");
+        var lateSeason=new MediaEpoch();
+        Check(Observe(lateSeason,Sample("庆余年 第1季",1,2700000,"庆余年 第1集 开始",1000)),"Late-season fixture must start.");
+        Check(Observe(lateSeason,Sample("庆余年",2,2700000,"庆余年 第2集 继续",1200)),"The next episode must start another epoch even before season evidence arrives.");
+        Check(Observe(lateSeason,Sample("庆余年 第2季",2,2700000,"庆余年 第2集 继续",1800)),"A later confirmed different season must clear any source followed from the previous season.");
+        Check(!Observe(lateSeason,Sample("庆余年 第2季",2,2700000,"庆余年 第2集 继续",2000)),"The newly confirmed season must not repeatedly restart the epoch.");
+        var sameSeason=new MediaEpoch();
+        Check(Observe(sameSeason,Sample("庆余年 第1季",1,2700000,"庆余年 第1集 开始",1000)),"Same-season fixture must start.");
+        Check(Observe(sameSeason,Sample("庆余年",2,2700000,"庆余年 第2集 继续",1200)),"The next episode must start another epoch.");
+        Check(!Observe(sameSeason,Sample("庆余年 第1季",2,2700000,"庆余年 第2集 继续",1800)),"Confirming the same season must not clear the followed source.");
+        var differentWork=new MediaEpoch();
+        Check(Observe(differentWork,Sample("庆余年 第1季",1,2700000,"庆余年 第1集 开始",1000)),"Different-work fixture must start.");
+        Check(Observe(differentWork,Sample("另一作品",2,2700000,"另一作品 第2集 继续",1200)),"A different work must start another epoch.");
+        Check(!Observe(differentWork,Sample("另一作品 第2季",2,2700000,"另一作品 第2集 继续",1800)),"Season evidence must not carry across different works.");
 
         var captionEpoch=new MediaEpoch();
         var a=Sample("庆余年",2,2784760,"庆余年 第2集 第一段",1000);
