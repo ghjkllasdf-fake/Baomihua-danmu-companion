@@ -102,6 +102,29 @@ test('a compatible source follows when the next episode arrives without the prio
   await expect(page.locator('html')).toHaveAttribute('data-comment-episode', '20');
 });
 
+test('a newly known next-episode season blocks automatic requests to a conflicting source', async ({ page }) => {
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-sources', { detail: [{ animeId: 1, animeTitle: '测试作品 第二季' }] })));
+  await selectAndLoad(page);
+  await media(page, 2, '测试作品 第1季');
+  await expect(page.locator('.source-notice')).toContainText('播放器已切换');
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '1');
+});
+
+test('a newly known next-episode season permits a matching bound source', async ({ page }) => {
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-sources', { detail: [{ animeId: 1, animeTitle: '测试作品 第一季' }] })));
+  await selectAndLoad(page);
+  await media(page, 2, '测试作品 第1季');
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '2');
+  await expect(page.locator('html')).toHaveAttribute('data-comment-episode', '20');
+});
+
+test('a newly known next-episode season permits an unmarked user-bound source', async ({ page }) => {
+  await selectAndLoad(page);
+  await media(page, 2, '测试作品 第1季');
+  await expect(page.locator('html')).toHaveAttribute('data-comments', '2');
+  await expect(page.locator('html')).toHaveAttribute('data-comment-episode', '20');
+});
+
 test('a real season change never follows the previously bound source', async ({ page }) => {
   await selectAndLoad(page);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-metadata', { detail: { title: '测试作品 第1季' } })));
