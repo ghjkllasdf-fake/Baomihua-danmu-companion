@@ -38,6 +38,7 @@ internal static class DistributionTests
             if(args.Length==1 && args[0]=="--playback-rate-tests"){PlaybackRateTests.Run();ProbeTransportTests.Run("All").GetAwaiter().GetResult();return 0;}
             if(args.Length==1 && args[0]=="--media-session-isolation-tests"){MediaSessionIsolationTests.Run();return 0;}
             if(args.Length==1 && args[0]=="--media-timeline-tests"){MediaTimelineTests.Run();return 0;}
+            if(args.Length==1 && args[0]=="--media-epoch-tests"){MediaEpochTests.Run();return 0;}
             if(args.Length==1 && args[0]=="--probe-process-tests"){NativeChildTests.Run().GetAwaiter().GetResult();return 0;}
             if(args.Length==1 && args[0]=="--fixed-comment-tests"){FixedCommentTests.Run();return 0;}
             if(args.Length==1 && args[0]=="--tray-view-tests"){TrayViewRuntimeTests.Run();return 0;}
@@ -54,6 +55,7 @@ internal static class DistributionTests
             if(args.Length>0 && args[0]=="--season-identity-tests"){SeriesIdentityTests.Run();return 0;}
             if(args.Length==2 && args[0]=="--season-live-sampler"){SeasonLiveEvidence.RunSampler(int.Parse(args[1]));return 0;}
             if(args.Length==2 && args[0]=="--live-native-sampler"){SeasonLiveEvidence.TraceNative(int.Parse(args[1]));return 0;}
+            if(args.Length==2 && args[0]=="--live-native-locate-memory"){NativeLocateMemoryTests.Run(int.Parse(args[1]));return 0;}
             if(args.Length==2 && args[0]=="--seek-live-sampler"){SeasonLiveEvidence.Trace(int.Parse(args[1]));return 0;}
             if(args.Length==2 && args[0]=="--smtc-live-sampler"){SeasonLiveEvidence.Trace(int.Parse(args[1]),true);return 0;}
             if(args.Length==1 && args[0]=="--seek-recovery-tests"){SeekRecoveryTests.Run();return 0;}

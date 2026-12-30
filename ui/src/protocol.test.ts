@@ -6,6 +6,13 @@ const api = { apiBase: 'http://fixture.invalid/token', value: '10' };
 const snapshot = { settings: defaultSettings, settingsRevision: 0 };
 const hello = { ...snapshot, apiBase: '', stateSequence: 4, protocolVersion: 1, capabilities: ['future-addition', 'media-context-v1'] };
 describe('command contract boundary', () => {
+  it('only accepts explicitly marked automatic follow with a source title', () => {
+    expect(validPayload('comments', { ...api, expectedMediaRevision: 7, sourceTitle: '测试作品 第一季', automaticFollow: true })).toBe(true);
+    expect(validPayload('comments', { ...api, expectedMediaRevision: 7, automaticFollow: true })).toBe(false);
+    expect(validPayload('comments', { ...api, expectedMediaRevision: 7, sourceTitle: ' ', automaticFollow: true })).toBe(false);
+    expect(validPayload('comments', { ...api, expectedMediaRevision: 7, sourceTitle: '来源', automaticFollow: false })).toBe(false);
+    expect(validPayload('search', { ...api, automaticFollow: true })).toBe(false);
+  });
   it('only accepts known tray views and host-defined logical sizes', () => {
     expect(validPayload('set-tray-view', { view: 'home' })).toBe(true);
     expect(validPayload('set-tray-view', { view: 'settings', height: 1 })).toBe(false);

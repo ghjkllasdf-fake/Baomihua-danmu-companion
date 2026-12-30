@@ -38,7 +38,7 @@ public sealed class DesktopWindow : Form
     public AppearanceSnapshot Appearance=>new(appearanceSettings.Skin,appearanceSettings.ReduceTransparency,appearanceRevision,backdrop,appearanceNotice);
     private string savedApiBase="",apiNotice="";
     private CancellationTokenSource pending = new();
-    private int revision;
+    private int revision,manualCommentRevision=-1;
     private long documentEpoch,stateSequence,mediaRevision,settingsRevision;
     private long presentationTicket,manualNoticeTicket,matchOperation=-1;
     private string apiBase;
@@ -52,8 +52,9 @@ public sealed class DesktopWindow : Form
     private readonly OverlayHost overlay;
     private readonly SyncClock sync=new();
     private PlayerSample sample;
-    private string lastMedia="";
+    private readonly MediaEpoch mediaEpoch=new();
     private string commentSourceTitle="";
+    private bool commentSourceAutomaticFollow;
     private readonly string browserData;
     private bool initialized,openRequested,exitRequested;
     public bool Ready { get; private set; }
@@ -223,7 +224,7 @@ public sealed class DesktopWindow : Form
         if(closing)return;
         UpdatePlayer();
         if(closing || result.MediaRevision!=mediaRevision || result.Title!=sample.Title || result.EpisodeNumber!=sample.EpisodeNumber)return;
-        CommentCount=result.Comments.Length;commentSourceTitle=result.SourceTitle;CommentsLoaded?.Invoke(result.Comments);
+        CommentCount=result.Comments.Length;commentSourceTitle=result.SourceTitle;commentSourceAutomaticFollow=false;CommentsLoaded?.Invoke(result.Comments);
     }
     private void OnAutomaticState(AutomaticMatchStatus status)
     {
@@ -247,19 +248,21 @@ public sealed class DesktopWindow : Form
     private void UpdatePlayer()
     {
         sample=probe.Latest; double now=Monotonic.Now;
-        string media=sample.Title.Length>0 ? sample.Title+"#"+sample.EpisodeNumber : lastMedia;
-        if(sample.Title.Length>0 && sample.DurationMs is double duration && duration>0)
-            media+="@"+Math.Round(duration/1000);
-        if(sample.Title.Length>0 && sample.EpisodeNumber>0 && sample.Window!=null)
-            media+="\n"+sample.Window.Title;
-        if (sample.Title.Length>0 && lastMedia!=media)
+        bool changed=mediaEpoch.Observe(sample,now);
+        if(!changed && commentSourceAutomaticFollow && !mediaEpoch.AllowsAutomaticSource(commentSourceTitle))
+        {
+            if(manualCommentRevision==revision)
+            {CommentCount=0;commentSourceTitle="";commentSourceAutomaticFollow=false;CommentsLoaded?.Invoke(Array.Empty<Comment>());}
+            else {mediaEpoch.Separate();changed=true;}
+        }
+        string media=mediaEpoch.Key;
+        if (changed)
         {
             mediaRevision++;
             overlay.SetStatus(++presentationTicket,"waiting","");
             sync.BeginMediaEpoch(now);
-            pending.Cancel(); revision++; CommentCount=0; commentSourceTitle=""; overlay.SetComments(Array.Empty<Comment>());
+            pending.Cancel(); revision++; CommentCount=0; commentSourceTitle=""; commentSourceAutomaticFollow=false; overlay.SetComments(Array.Empty<Comment>());
         }
-        if (sample.Title.Length>0) lastMedia=media;
         bool identified=sample.Window!=null && !string.IsNullOrWhiteSpace(sample.Title);
         sync.Observe(identified ? sample.PositionMs : null,identified ? sample.Playing : null,sample.StampMs,now,media,sample.PositionResolutionMs,identified ? sample.PlaybackRate : null,sample.PlaybackBlocked); sync.Tick(now);
         var video=identified ? sample.Window : null;
@@ -417,7 +420,7 @@ public sealed class DesktopWindow : Form
             if(apiBase!=next)
             {
                 pending.Cancel();revision++;automaticMatcher.Suspend();apiBase=next;
-                CommentCount=0;commentSourceTitle="";CommentsLoaded?.Invoke(Array.Empty<Comment>());
+                CommentCount=0;commentSourceTitle="";commentSourceAutomaticFollow=false;CommentsLoaded?.Invoke(Array.Empty<Comment>());
             }
             UpdatePlayer();PushState();
         }));}catch(InvalidOperationException){}
@@ -428,6 +431,7 @@ public sealed class DesktopWindow : Form
         long epoch=documentEpoch;
         string id="", type="", commandCode="command-failed";
         long requestNoticeTicket=0;
+        int manualRequestRevision=-1;
         bool settingsCommitted=false,appearanceCommitted=false;
         try
         {
@@ -483,7 +487,7 @@ public sealed class DesktopWindow : Form
                     localSourcesChanging=true;
                     try
                     {
-                        pending.Cancel();revision++;automaticMatcher.Suspend();apiBase="";CommentCount=0;commentSourceTitle="";CommentsLoaded?.Invoke(Array.Empty<Comment>());
+                        pending.Cancel();revision++;automaticMatcher.Suspend();apiBase="";CommentCount=0;commentSourceTitle="";commentSourceAutomaticFollow=false;CommentsLoaded?.Invoke(Array.Empty<Comment>());
                         await localApi.StartAsync(sources);if(closing)return;apiBase=localApi.ApiBase;UpdatePlayer();
                     }
                     finally{localSourcesChanging=false;}
@@ -524,7 +528,7 @@ public sealed class DesktopWindow : Form
                 }
                 if(requestedBase!=apiBase)
                 {
-                    pending.Cancel();revision++;apiBase=requestedBase;CommentCount=0;commentSourceTitle="";CommentsLoaded?.Invoke(Array.Empty<Comment>());
+                    pending.Cancel();revision++;apiBase=requestedBase;CommentCount=0;commentSourceTitle="";commentSourceAutomaticFollow=false;CommentsLoaded?.Invoke(Array.Empty<Comment>());
                 }
                 UpdatePlayer();result=save ? (object)new {apiBase,saved=apiBase.Length>0} : new {configured=true};
             }
@@ -564,6 +568,18 @@ public sealed class DesktopWindow : Form
                     if(label.ValueKind!=JsonValueKind.String || (label.GetString()??"").Length>500)throw new ArgumentException("来源名称无效。");
                     requestedSource=label.GetString()??"";
                 }
+                bool automaticFollow=false;
+                if(type!="comments" && payload.TryGetProperty("automaticFollow",out _))throw new ArgumentException("自动跟随标记无效。");
+                if(type=="comments" && payload.TryGetProperty("automaticFollow",out var follow))
+                {
+                    if(follow.ValueKind!=JsonValueKind.True || string.IsNullOrWhiteSpace(requestedSource))throw new ArgumentException("自动跟随来源无效。");
+                    automaticFollow=true;
+                }
+                void CheckAutomaticSource()
+                {
+                    if(automaticFollow && !mediaEpoch.AllowsAutomaticSource(requestedSource))
+                    {commandCode="season-conflict";throw new InvalidOperationException("播放器季数与弹幕来源不一致，请手动核对来源。");}
+                }
                 if (string.IsNullOrWhiteSpace(value) || value.Length>500) throw new ArgumentException("请求内容为空或过长。");
                 bool playerSearch=type=="search" && payload.TryGetProperty("expectedMediaRevision",out _);
                 long expectedMediaRevision=0;
@@ -578,12 +594,14 @@ public sealed class DesktopWindow : Form
                     commandCode="media-changed"; PushState();
                     throw new InvalidOperationException("播放器已切换，请核对分集并重新加载弹幕。");
                 }
+                CheckAutomaticSource();
                 automaticMatcher?.Suspend();
                 requestNoticeTicket=++presentationTicket;
                 manualNoticeTicket=requestNoticeTicket;
                 overlay.SetStatus(requestNoticeTicket,type=="search" ? "matching" : "loading",type=="search" ? "搜索弹幕源" : "已发现弹幕，进行装载");
                 apiBase=requestedBase;
                 pending.Cancel(); pending.Dispose(); pending=new(); int current=++revision;
+                if(type=="comments" && !automaticFollow)manualRequestRevision=manualCommentRevision=current;
                 var stop=pending.Token;
                 var window=playerSearch && value==sample.Title && SeriesIdentity.Parse(sample.Title).Season==0 ? sample.Window : null;
                 System.Text.Json.Nodes.JsonObject body=null;
@@ -603,6 +621,7 @@ public sealed class DesktopWindow : Form
                 if (closing || current!=revision) throw new OperationCanceledException();
                 UpdatePlayer();
                 if (closing || current!=revision) throw new OperationCanceledException();
+                CheckAutomaticSource();
                 if(window!=null)CheckPlayerSearch(current,window);
                 if (type=="comments")
                 {
@@ -610,7 +629,8 @@ public sealed class DesktopWindow : Form
                     if (closing || current!=revision) throw new OperationCanceledException();
                     UpdatePlayer();
                     if (closing || current!=revision) throw new OperationCanceledException();
-                    CommentCount=comments.Length;commentSourceTitle=string.IsNullOrWhiteSpace(requestedSource) ? "手动选择的来源" : requestedSource; CommentsLoaded?.Invoke(comments);
+                    CheckAutomaticSource();
+                    CommentCount=comments.Length;commentSourceTitle=string.IsNullOrWhiteSpace(requestedSource) ? "手动选择的来源" : requestedSource;commentSourceAutomaticFollow=automaticFollow; CommentsLoaded?.Invoke(comments);
                     overlay.SetStatus(requestNoticeTicket,comments.Length>0 ? "loaded" : "failed",comments.Length>0 ? "已发现弹幕，进行装载" : "未找到弹幕，可手动搜索或换源");
                     result=new { count=CommentCount, duration=body["videoDuration"]?.DeepClone() };
                 }
@@ -631,6 +651,7 @@ public sealed class DesktopWindow : Form
             string code=type=="update-settings" ? settingsCommitted ? "settings-outcome-unknown" : "settings-not-applied" : type=="set-appearance" ? appearanceCommitted ? "appearance-outcome-unknown" : "appearance-not-applied" : commandCode;
             Send(new { type="response", id, ok=false, error, code });
         }
+        finally {if(manualRequestRevision>=0 && manualCommentRevision==manualRequestRevision)manualCommentRevision=-1;}
     }
 
     private void CheckPlayerSearch(int current,VideoWindow window)

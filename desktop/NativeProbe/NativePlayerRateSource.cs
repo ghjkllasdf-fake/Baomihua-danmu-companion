@@ -196,7 +196,7 @@ internal sealed class NativePlayerRateSource : IDisposable
         DataTarget target=DataTarget.AttachToProcess(pid,suspend:false);
         try
         {
-            var runtime=target.ClrVersions.Single().CreateRuntime(dacPath);
+            using var runtime=target.ClrVersions.Single().CreateRuntime(dacPath);
             var module=runtime.EnumerateModules().Single(item=>string.Equals(Path.GetFileName(item.Name),"BaoMiHua.dll",StringComparison.OrdinalIgnoreCase));
             if(!Path.GetFullPath(module.Name).Equals(Path.GetFullPath(assemblyPath),StringComparison.OrdinalIgnoreCase)){unsupported=true;return null;}
             if(module.MetadataLength is <1 or >16*1024*1024)return null;
