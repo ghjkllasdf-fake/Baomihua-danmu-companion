@@ -14,7 +14,7 @@ internal sealed class MediaEpoch
     private long generation;
     internal string Key { get; private set; }="";
     internal bool AllowsAutomaticSource(string source) => !string.IsNullOrWhiteSpace(source) &&
-        SeriesIdentity.SourceMatchesSeason(source,season) && SeriesIdentity.SourceMatchesSeason(source,previousSeason);
+        AutomaticSourceSeason.Matches(source,season) && AutomaticSourceSeason.Matches(source,previousSeason);
     internal void Separate()=>Key=(++generation).ToString(CultureInfo.InvariantCulture);
 
     internal bool Observe(PlayerSample sample,double now)

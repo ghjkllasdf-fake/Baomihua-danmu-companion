@@ -27,16 +27,6 @@ internal sealed record SeriesIdentity(string Title,int Season,int Episode,string
         }
         value=total+digit;return value is >0 and <=999 ? value : 0;
     }
-    internal static bool SourceMatchesSeason(string source,int expected)
-    {
-        if(expected<=0)return true;
-        source=(source??"").Normalize(NormalizationForm.FormKC);
-        foreach(Match marker in SeasonMarker.Matches(source))
-            if(Number(marker.Groups["season"].Value)!=expected)return false;
-        foreach(Match marker in EncodedEpisode.Matches(source))
-            if(marker.Groups["season"].Success && Number(marker.Groups["season"].Value)!=expected)return false;
-        return true;
-    }
     internal static SeriesIdentity Parse(string text)
     {
         text=(text??"").Normalize(NormalizationForm.FormKC).Trim();
